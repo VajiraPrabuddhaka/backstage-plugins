@@ -311,6 +311,35 @@ export interface AgentDeployEnvironment {
   latestRelease?: string;
 }
 
+/**
+ * The A2A agent card an agent serves, as JSON: its name, skills,
+ * capabilities and interfaces. A2A 1.0 and 0.3 cards differ in shape.
+ */
+export type A2AAgentCard = Record<string, unknown>;
+
+/** An A2A JSON-RPC 2.0 request. */
+export interface A2AJsonRpcRequest {
+  jsonrpc: '2.0';
+  id: string | number;
+  method: string;
+  params: Record<string, unknown>;
+}
+
+/** The error of an A2A JSON-RPC 2.0 response. */
+export interface A2AJsonRpcError {
+  code: number;
+  message: string;
+  data?: unknown;
+}
+
+/** An A2A JSON-RPC 2.0 response: a result or an error. */
+export interface A2AJsonRpcResponse {
+  jsonrpc: '2.0';
+  id?: string | number | null;
+  result?: unknown;
+  error?: A2AJsonRpcError;
+}
+
 /** A single condition on a ProjectReleaseBinding. */
 export interface ProjectReleaseBindingCondition {
   type: string;
@@ -966,6 +995,25 @@ export interface OpenChoreoClientApi {
     entity: Entity,
     environment: string,
   ): Promise<unknown>;
+
+  /**
+   * Fetch the A2A agent card that an Agent entity's agent serves in the
+   * environment of one of its bindings, through the API's A2A proxy. Needs
+   * `agent:invoke`. A 502 means the agent cannot be reached.
+   */
+  fetchAgentCard(entity: Entity, bindingName: string): Promise<A2AAgentCard>;
+
+  /**
+   * Send one A2A JSON-RPC request to an Agent entity's agent in the
+   * environment of one of its bindings, through the API's A2A proxy, and
+   * return the agent's JSON-RPC response, a JSON-RPC error included. Needs
+   * `agent:invoke`. A 502 means the agent cannot be reached.
+   */
+  invokeAgent(
+    entity: Entity,
+    bindingName: string,
+    request: A2AJsonRpcRequest,
+  ): Promise<A2AJsonRpcResponse>;
 
   /**
    * Fetch the environmentConfigs schema from the EndpointType snapshot frozen

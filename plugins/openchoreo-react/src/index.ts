@@ -544,6 +544,10 @@ export {
   type UseAgentPromoteToEnvPermissionResult,
 } from './hooks/useAgentPromoteToEnvPermission';
 export {
+  useAgentInvokePermission,
+  type UseAgentInvokePermissionResult,
+} from './hooks/useAgentInvokePermission';
+export {
   useReleaseBindingPermission,
   type UseReleaseBindingPermissionResult,
 } from './hooks/useReleaseBindingPermission';

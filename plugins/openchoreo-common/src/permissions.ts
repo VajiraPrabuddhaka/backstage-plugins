@@ -483,6 +483,19 @@ export const openchoreoAgentViewBuildsPermission = createPermission({
 });
 
 /**
+ * Permission to talk to an agent over A2A through the OpenChoreo API: read the
+ * agent card it serves and send it messages from the Playground. It maps to
+ * `agent:invoke`, checked on the agent's project with the environment of the
+ * binding, so it can be scoped per environment. Resource-based: requires the
+ * specific entity context.
+ */
+export const openchoreoAgentInvokePermission = createPermission({
+  name: 'openchoreo.agent.invoke',
+  attributes: { action: 'update' },
+  resourceType: OPENCHOREO_RESOURCE_TYPE_NAMESPACED_RESOURCE,
+});
+
+/**
  * Permission to update a trait.
  * Resource-based: requires the specific entity context.
  */
@@ -1393,6 +1406,7 @@ export const openchoreoPermissions = [
   openchoreoAgentDeletePermission,
   openchoreoAgentBuildPermission,
   openchoreoAgentViewBuildsPermission,
+  openchoreoAgentInvokePermission,
   openchoreoTraitUpdatePermission,
   openchoreoTraitDeletePermission,
   openchoreoWorkflowUpdatePermission,
@@ -1536,6 +1550,7 @@ export const OPENCHOREO_PERMISSION_TO_ACTION: Record<string, string> = {
   'openchoreo.agent.delete': 'agent:delete',
   'openchoreo.agent.build': 'workflowrun:create',
   'openchoreo.agent.viewbuilds': 'workflowrun:view',
+  'openchoreo.agent.invoke': 'agent:invoke',
   'openchoreo.resource.delete': 'resource:delete',
   'openchoreo.trait.update': 'trait:update',
   'openchoreo.trait.delete': 'trait:delete',

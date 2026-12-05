@@ -148,6 +148,7 @@ export {
   openchoreoAgentDeletePermission,
   openchoreoAgentBuildPermission,
   openchoreoAgentViewBuildsPermission,
+  openchoreoAgentInvokePermission,
   openchoreoTraitUpdatePermission,
   openchoreoTraitDeletePermission,
   openchoreoWorkflowUpdatePermission,

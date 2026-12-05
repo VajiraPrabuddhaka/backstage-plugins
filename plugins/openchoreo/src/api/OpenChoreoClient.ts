@@ -61,6 +61,9 @@ import type {
   EndpointEnvironment,
   EndpointReleaseResponse,
   AgentDeployEnvironment,
+  A2AAgentCard,
+  A2AJsonRpcRequest,
+  A2AJsonRpcResponse,
   ReleaseBindingKind,
   ResourceTypeOutput,
 } from './OpenChoreoClientApi';
@@ -124,6 +127,8 @@ const API_ENDPOINTS = {
   AGENT_ENVIRONMENT_INFO: '/agent-environment-info',
   UPDATE_AGENT_RELEASE_BINDING: '/update-agent-release-binding',
   DELETE_AGENT_RELEASE_BINDING: '/delete-agent-release-binding',
+  AGENT_CARD: '/agent-card',
+  AGENT_A2A: '/agent-a2a',
   ENDPOINT_RELEASE_SCHEMA: '/endpoint-release-schema',
   ENDPOINT_BACKENDS: '/endpoint-backends',
   ENDPOINT_TYPE_SCHEMA: '/endpoint-type-schema',
@@ -834,6 +839,28 @@ export class OpenChoreoClient implements OpenChoreoClientApi {
     return this.apiFetch(API_ENDPOINTS.DELETE_AGENT_RELEASE_BINDING, {
       method: 'DELETE',
       body: { ...extractAgentDeployTarget(entity), environment },
+    });
+  }
+
+  async fetchAgentCard(
+    entity: Entity,
+    bindingName: string,
+  ): Promise<A2AAgentCard> {
+    const { namespaceName } = extractAgentEntityMetadata(entity);
+    return this.apiFetch<A2AAgentCard>(API_ENDPOINTS.AGENT_CARD, {
+      params: { namespaceName, bindingName },
+    });
+  }
+
+  async invokeAgent(
+    entity: Entity,
+    bindingName: string,
+    request: A2AJsonRpcRequest,
+  ): Promise<A2AJsonRpcResponse> {
+    const { namespaceName } = extractAgentEntityMetadata(entity);
+    return this.apiFetch<A2AJsonRpcResponse>(API_ENDPOINTS.AGENT_A2A, {
+      method: 'POST',
+      body: { namespaceName, bindingName, request },
     });
   }
 

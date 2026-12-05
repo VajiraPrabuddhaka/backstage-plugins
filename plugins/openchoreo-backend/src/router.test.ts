@@ -3,6 +3,7 @@ import { mockErrorHandler } from '@backstage/backend-test-utils';
 import express from 'express';
 import request from 'supertest';
 import { createRouter } from './router';
+import { AgentUnreachableError } from './services/AgentService/AgentInfoService';
 import type { OpenChoreoTokenService } from '@openchoreo/openchoreo-auth';
 
 jest.mock('@openchoreo/openchoreo-auth', () => ({
@@ -104,6 +105,8 @@ function createMockServices() {
       fetchAgentReleases: jest.fn(),
       fetchAgentRelease: jest.fn(),
       fetchAgentReleaseBindings: jest.fn(),
+      fetchAgentCard: jest.fn(),
+      invokeAgent: jest.fn(),
     },
     endpointInfoService: {
       fetchEndpointRelease: jest.fn(),
@@ -1669,6 +1672,96 @@ describe('createRouter', () => {
         { ...deployTarget, environment: 'staging' },
         'mock-user-token',
       );
+    });
+  });
+
+  describe('Agent A2A routes', () => {
+    const binding = {
+      namespaceName: 'default',
+      bindingName: 'billing-agent-development',
+    };
+    const getTask = {
+      jsonrpc: '2.0',
+      id: 'probe-1',
+      method: 'GetTask',
+      params: { id: 'unknown' },
+    };
+
+    it('GET /agent-card reads the card of a binding with the user token', async () => {
+      const card = { name: 'billing_agent' };
+      services.agentInfoService.fetchAgentCard.mockResolvedValue(card);
+
+      const response = await request(app).get('/agent-card').query(binding);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual(card);
+      expect(services.agentInfoService.fetchAgentCard).toHaveBeenCalledWith(
+        binding,
+        'mock-user-token',
+      );
+    });
+
+    it('GET /agent-card requires the binding', async () => {
+      const response = await request(app)
+        .get('/agent-card')
+        .query({ namespaceName: 'default' });
+
+      expect(response.status).toBe(400);
+      expect(services.agentInfoService.fetchAgentCard).not.toHaveBeenCalled();
+    });
+
+    it('POST /agent-a2a forwards only the JSON-RPC request', async () => {
+      const reply = { jsonrpc: '2.0', id: 'probe-1', result: {} };
+      services.agentInfoService.invokeAgent.mockResolvedValue(reply);
+
+      const response = await request(app)
+        .post('/agent-a2a')
+        .send({
+          ...binding,
+          request: { ...getTask, url: 'http://elsewhere' },
+          path: '/api/v1/namespaces/default/agents',
+        });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual(reply);
+      expect(services.agentInfoService.invokeAgent).toHaveBeenCalledWith(
+        binding,
+        getTask,
+        'mock-user-token',
+      );
+    });
+
+    it('POST /agent-a2a requires a request object and the binding', async () => {
+      const noRequest = await request(app).post('/agent-a2a').send(binding);
+      const listRequest = await request(app)
+        .post('/agent-a2a')
+        .send({ ...binding, request: [getTask] });
+      const noBinding = await request(app)
+        .post('/agent-a2a')
+        .send({ namespaceName: 'default', request: getTask });
+
+      expect(noRequest.status).toBe(400);
+      expect(listRequest.status).toBe(400);
+      expect(noBinding.status).toBe(400);
+      expect(services.agentInfoService.invokeAgent).not.toHaveBeenCalled();
+    });
+
+    it('answers 502 when the agent is unreachable', async () => {
+      services.agentInfoService.invokeAgent.mockRejectedValue(
+        new AgentUnreachableError(
+          'The agent is unreachable: the agent could not be reached',
+        ),
+      );
+
+      const response = await request(app)
+        .post('/agent-a2a')
+        .send({ ...binding, request: getTask });
+
+      expect(response.status).toBe(502);
+      expect(response.body.error).toMatchObject({
+        name: 'AgentUnreachableError',
+        message: 'The agent is unreachable: the agent could not be reached',
+      });
     });
   });
 

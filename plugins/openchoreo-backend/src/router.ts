@@ -1789,6 +1789,53 @@ export async function createRouter({
     },
   );
 
+  // The A2A proxy of the API for an agent in one environment, for the
+  // Connect and Playground tabs: the agent card the agent serves, and one
+  // JSON-RPC request to it. The caller names the namespace and the binding
+  // only. The API finds the agent's Service from the binding, and checks
+  // agent:invoke on the agent for the user.
+  const requireAgentBinding = (source: Record<string, unknown>) => {
+    const { namespaceName, bindingName } = source;
+    if (
+      typeof namespaceName !== 'string' ||
+      !namespaceName ||
+      typeof bindingName !== 'string' ||
+      !bindingName
+    ) {
+      throw new InputError('namespaceName and bindingName are required');
+    }
+    return { namespaceName, bindingName };
+  };
+
+  router.get('/agent-card', async (req, res) => {
+    res.json(
+      await agentInfoService.fetchAgentCard(
+        requireAgentBinding(req.query),
+        getUserTokenFromRequest(req),
+      ),
+    );
+  });
+
+  // Sends one JSON-RPC request to the agent. Only the members of a JSON-RPC
+  // request go on to the API, which checks the method and the params.
+  router.post('/agent-a2a', requireAuth, async (req, res) => {
+    const binding = requireAgentBinding(req.body ?? {});
+    const { request } = req.body;
+    if (!request || typeof request !== 'object' || Array.isArray(request)) {
+      throw new InputError(
+        'request must be a JSON-RPC request object in request body',
+      );
+    }
+    const { jsonrpc, id, method, params } = request as Record<string, unknown>;
+    res.json(
+      await agentInfoService.invokeAgent(
+        binding,
+        { jsonrpc, id, method, params },
+        getUserTokenFromRequest(req),
+      ),
+    );
+  });
+
   // The parameters schema of an (Cluster)EndpointType, for the configure
   // page's Endpoint parameters form.
   router.get('/endpoint-type-schema', async (req, res) => {

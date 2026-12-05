@@ -13,6 +13,7 @@ import {
   openchoreoAgentDeletePermission,
   openchoreoAgentBuildPermission,
   openchoreoAgentViewBuildsPermission,
+  openchoreoAgentInvokePermission,
   openchoreoAgentReleaseBindingCreatePermission,
   openchoreoAgentReleaseBindingUpdatePermission,
   openchoreoAgentReleaseBindingDeletePermission,
@@ -178,6 +179,7 @@ describe('Agent permissions', () => {
     openchoreoAgentDeletePermission,
     openchoreoAgentBuildPermission,
     openchoreoAgentViewBuildsPermission,
+    openchoreoAgentInvokePermission,
     openchoreoAgentReleaseBindingCreatePermission,
     openchoreoAgentReleaseBindingUpdatePermission,
     openchoreoAgentReleaseBindingDeletePermission,
@@ -189,6 +191,7 @@ describe('Agent permissions', () => {
       ['openchoreo.agent.delete', 'delete'],
       ['openchoreo.agent.build', 'update'],
       ['openchoreo.agent.viewbuilds', 'update'],
+      ['openchoreo.agent.invoke', 'update'],
       ['openchoreo.agentreleasebinding.create', 'create'],
       ['openchoreo.agentreleasebinding.update', 'update'],
       ['openchoreo.agentreleasebinding.delete', 'delete'],
@@ -212,6 +215,8 @@ describe('Agent permissions', () => {
       // Builds of an agent are workflow runs, as a component's are.
       'openchoreo.agent.build': 'workflowrun:create',
       'openchoreo.agent.viewbuilds': 'workflowrun:view',
+      // Reading the agent card and sending messages over A2A.
+      'openchoreo.agent.invoke': 'agent:invoke',
       'openchoreo.agentreleasebinding.create': 'agentreleasebinding:create',
       'openchoreo.agentreleasebinding.update': 'agentreleasebinding:update',
       'openchoreo.agentreleasebinding.delete': 'agentreleasebinding:delete',

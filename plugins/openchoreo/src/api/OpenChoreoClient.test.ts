@@ -659,6 +659,65 @@ describe('OpenChoreoClient — agents', () => {
     ).rejects.toThrow('openchoreo.io/project');
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('reads the agent card of a binding in the namespace of the agent', async () => {
+    fetchMock.mockResolvedValueOnce(makeJsonResponse({ name: 'billing' }));
+
+    await expect(
+      client.fetchAgentCard(agentEntity as any, 'support-triage-development'),
+    ).resolves.toEqual({ name: 'billing' });
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      `${BASE_URL}/agent-card?namespaceName=default&bindingName=support-triage-development`,
+    );
+  });
+
+  it('posts a JSON-RPC request with the binding it goes to', async () => {
+    const reply = { jsonrpc: '2.0', id: '1', result: { id: 'task-1' } };
+    fetchMock.mockResolvedValueOnce(makeJsonResponse(reply));
+    const getTask = {
+      jsonrpc: '2.0' as const,
+      id: '1',
+      method: 'GetTask',
+      params: { id: 'task-1' },
+    };
+
+    await expect(
+      client.invokeAgent(
+        agentEntity as any,
+        'support-triage-development',
+        getTask,
+      ),
+    ).resolves.toEqual(reply);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`${BASE_URL}/agent-a2a`);
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({
+      namespaceName: 'default',
+      bindingName: 'support-triage-development',
+      request: getTask,
+    });
+  });
+
+  it('keeps the status of an unreachable agent on the error', async () => {
+    fetchMock.mockResolvedValueOnce(
+      makeJsonResponse(
+        {
+          error: {
+            name: 'AgentUnreachableError',
+            message: 'The agent is unreachable: the agent could not be reached',
+          },
+          response: { statusCode: 502 },
+        },
+        502,
+      ),
+    );
+
+    await expect(
+      client.fetchAgentCard(agentEntity as any, 'support-triage-development'),
+    ).rejects.toMatchObject({ statusCode: 502 });
+  });
 });
 
 describe('OpenChoreoClient — project environment info', () => {
