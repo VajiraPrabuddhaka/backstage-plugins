@@ -62,6 +62,7 @@ const mockClient = {
   fetchResourceReleaseBindings: jest.fn(),
   fetchReleaseLines: jest.fn(),
   fetchEndpointEnvironmentInfo: jest.fn(),
+  fetchAgentReleaseBindings: jest.fn(),
 };
 
 function renderPage(params: ProjectContentsPageParams) {
@@ -112,7 +113,7 @@ describe('useProjectContentsPage', () => {
         limit: 5,
         filter: [
           {
-            kind: ['Component', 'Resource'],
+            kind: ['Component', 'Agent', 'Resource'],
             'spec.system': 'url-shortener',
             'metadata.namespace': 'default',
           },
@@ -261,6 +262,66 @@ describe('useProjectContentsPage', () => {
     expect(resource.deploymentStatus.staging).toEqual(
       expect.objectContaining({ isDeployed: true, status: 'NotReady' }),
     );
+  });
+
+  it("reads an Agent's status per environment from its bindings", async () => {
+    mockCatalogApi.queryEntities.mockResolvedValue({
+      items: [
+        {
+          apiVersion: 'backstage.io/v1alpha1',
+          kind: 'Agent',
+          metadata: { name: 'support-triage', namespace: 'default' },
+          spec: { type: 'support-desk-agent' },
+        },
+      ],
+      totalItems: 1,
+      pageInfo: {},
+    });
+    mockClient.fetchAgentReleaseBindings.mockResolvedValue([
+      {
+        metadata: { name: 'support-triage-development' },
+        spec: { environment: 'development' },
+        status: { conditions: [{ type: 'Ready', status: 'True' }] },
+      },
+      {
+        metadata: { name: 'support-triage-staging' },
+        spec: { environment: 'staging' },
+        status: {
+          conditions: [
+            {
+              type: 'Ready',
+              status: 'False',
+              reason: 'ConnectionsPending',
+              message: 'billing-agent is not deployed in staging',
+            },
+          ],
+        },
+      },
+    ]);
+
+    const { result } = renderPage(baseParams);
+    await waitFor(() => {
+      expect(result.current.items).toHaveLength(1);
+      expect(result.current.items[0].deploymentLoaded).toBe(true);
+    });
+
+    const agent = result.current.items[0];
+    expect(agent.kind).toBe('agent');
+    expect(agent.type).toBe('support-desk-agent');
+    expect(agent.deploymentStatus).toEqual({
+      development: {
+        isDeployed: true,
+        status: 'Ready',
+        statusReason: undefined,
+        statusMessage: undefined,
+      },
+      staging: {
+        isDeployed: true,
+        status: 'NotReady',
+        statusReason: 'ConnectionsPending',
+        statusMessage: 'billing-agent is not deployed in staging',
+      },
+    });
   });
 
   it("keys an Endpoint's status by environment resource name, not display name", async () => {

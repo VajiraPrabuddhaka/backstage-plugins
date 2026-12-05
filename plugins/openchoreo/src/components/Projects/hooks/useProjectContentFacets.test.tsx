@@ -41,14 +41,19 @@ describe('useProjectContentFacets', () => {
       // Endpoint facet call.
       .mockResolvedValueOnce({
         facets: { 'spec.type': [{ value: 'http-weighted', count: 1 }] },
+      })
+      // Agent facet call.
+      .mockResolvedValueOnce({
+        facets: { 'spec.type': [{ value: 'support-desk-agent', count: 2 }] },
       });
 
     const { result } = renderFacets();
 
     await waitFor(() =>
       expect(result.current.counts).toEqual({
-        all: 7,
+        all: 9,
         component: 4,
+        agent: 2,
         resource: 2,
         endpoint: 1,
       }),
@@ -59,6 +64,7 @@ describe('useProjectContentFacets', () => {
     ]);
     expect(result.current.typesByKind.resource).toEqual(['postgres']);
     expect(result.current.typesByKind.endpoint).toEqual(['http-weighted']);
+    expect(result.current.typesByKind.agent).toEqual(['support-desk-agent']);
     expect(result.current.loading).toBe(false);
   });
 
@@ -86,6 +92,12 @@ describe('useProjectContentFacets', () => {
     );
     expect(mockCatalogApi.getEntityFacets).toHaveBeenCalledWith(
       expect.objectContaining({
+        filter: expect.objectContaining({ kind: 'Agent' }),
+        facets: ['spec.type'],
+      }),
+    );
+    expect(mockCatalogApi.getEntityFacets).toHaveBeenCalledWith(
+      expect.objectContaining({
         filter: expect.objectContaining({
           kind: 'Endpoint',
           'metadata.labels.openchoreo.io/endpoint-scope': 'project',
@@ -104,11 +116,13 @@ describe('useProjectContentFacets', () => {
     expect(result.current.counts).toEqual({
       all: 0,
       component: 0,
+      agent: 0,
       resource: 0,
       endpoint: 0,
     });
     expect(result.current.typesByKind).toEqual({
       component: [],
+      agent: [],
       resource: [],
       endpoint: [],
     });

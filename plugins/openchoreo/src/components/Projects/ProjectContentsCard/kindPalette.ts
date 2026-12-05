@@ -9,6 +9,7 @@ export interface KindPalette {
 
 const KIND_LABELS: Record<string, string> = {
   component: 'Component',
+  agent: 'Agent',
   resource: 'Resource',
   endpoint: 'Endpoint',
 };

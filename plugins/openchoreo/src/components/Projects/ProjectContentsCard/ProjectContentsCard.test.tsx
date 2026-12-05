@@ -136,11 +136,13 @@ const setup = (
     counts: {
       all: 7,
       component: items.filter(i => i.kind === 'component').length,
+      agent: 0,
       resource: items.filter(i => i.kind === 'resource').length,
       endpoint: 0,
     },
     typesByKind: {
       component: ['deployment/service'],
+      agent: [],
       resource: ['postgres'],
       endpoint: [],
     },
@@ -200,9 +202,10 @@ describe('ProjectContentsCard', () => {
       refetch: pageRefetch,
     });
     mockUseProjectContentFacets.mockReturnValue({
-      counts: { all: 1, component: 1, resource: 0, endpoint: 0 },
+      counts: { all: 1, component: 1, agent: 0, resource: 0, endpoint: 0 },
       typesByKind: {
         component: ['deployment/service'],
+        agent: [],
         resource: [],
         endpoint: [],
       },
@@ -223,9 +226,10 @@ describe('ProjectContentsCard', () => {
     const deleted = item('component', 'snip-api', 'deployment/service');
     setup([deleted]);
     mockUseProjectContentFacets.mockReturnValue({
-      counts: { all: 1, component: 1, resource: 0, endpoint: 0 },
+      counts: { all: 1, component: 1, agent: 0, resource: 0, endpoint: 0 },
       typesByKind: {
         component: ['deployment/service'],
+        agent: [],
         resource: [],
         endpoint: [],
       },
@@ -270,8 +274,8 @@ describe('ProjectContentsCard', () => {
       error: null,
     });
     mockUseProjectContentFacets.mockReturnValue({
-      counts: { all: 0, component: 0, resource: 0, endpoint: 0 },
-      typesByKind: { component: [], resource: [], endpoint: [] },
+      counts: { all: 0, component: 0, agent: 0, resource: 0, endpoint: 0 },
+      typesByKind: { component: [], agent: [], resource: [], endpoint: [] },
       loading: true,
     });
     mockUseEnvironments.mockReturnValue({ environments: [], loading: false });

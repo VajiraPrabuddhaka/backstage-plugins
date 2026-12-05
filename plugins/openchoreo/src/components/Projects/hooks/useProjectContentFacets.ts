@@ -13,12 +13,14 @@ export interface ProjectContentFacets {
   counts: {
     all: number;
     component: number;
+    agent: number;
     resource: number;
     endpoint: number;
   };
   /** Distinct, sorted `spec.type` values per kind. */
   typesByKind: {
     component: string[];
+    agent: string[];
     resource: string[];
     endpoint: string[];
   };
@@ -30,8 +32,8 @@ export interface ProjectContentFacets {
 }
 
 const EMPTY: ProjectContentFacets = {
-  counts: { all: 0, component: 0, resource: 0, endpoint: 0 },
-  typesByKind: { component: [], resource: [], endpoint: [] },
+  counts: { all: 0, component: 0, agent: 0, resource: 0, endpoint: 0 },
+  typesByKind: { component: [], agent: [], resource: [], endpoint: [] },
   loading: false,
   isRefetching: false,
   refetch: async () => {},
@@ -72,40 +74,48 @@ export function useProjectContentFacets(
         return { counts: EMPTY.counts, typesByKind: EMPTY.typesByKind };
       }
       const base = { 'spec.system': project, 'metadata.namespace': namespace };
-      const [componentRes, resourceRes, endpointRes] = await Promise.all([
-        catalogApi.getEntityFacets({
-          filter: { ...base, kind: 'Component' },
-          facets: ['spec.type'],
-        }),
-        catalogApi.getEntityFacets({
-          filter: { ...base, kind: 'Resource' },
-          facets: ['spec.type'],
-        }),
-        // Only project-owned Endpoints are listed; component-managed ones
-        // show on their component's deploy page.
-        catalogApi.getEntityFacets({
-          filter: {
-            ...base,
-            kind: 'Endpoint',
-            [`metadata.labels.${CHOREO_LABELS.ENDPOINT_SCOPE}`]:
-              ENDPOINT_SCOPE.PROJECT,
-          },
-          facets: ['spec.type'],
-        }),
-      ]);
+      const [componentRes, resourceRes, endpointRes, agentRes] =
+        await Promise.all([
+          catalogApi.getEntityFacets({
+            filter: { ...base, kind: 'Component' },
+            facets: ['spec.type'],
+          }),
+          catalogApi.getEntityFacets({
+            filter: { ...base, kind: 'Resource' },
+            facets: ['spec.type'],
+          }),
+          // Only project-owned Endpoints are listed; component-managed ones
+          // show on their component's deploy page.
+          catalogApi.getEntityFacets({
+            filter: {
+              ...base,
+              kind: 'Endpoint',
+              [`metadata.labels.${CHOREO_LABELS.ENDPOINT_SCOPE}`]:
+                ENDPOINT_SCOPE.PROJECT,
+            },
+            facets: ['spec.type'],
+          }),
+          catalogApi.getEntityFacets({
+            filter: { ...base, kind: 'Agent' },
+            facets: ['spec.type'],
+          }),
+        ]);
 
       const component = readTypeFacet(componentRes.facets);
+      const agent = readTypeFacet(agentRes.facets);
       const resource = readTypeFacet(resourceRes.facets);
       const endpoint = readTypeFacet(endpointRes.facets);
       return {
         counts: {
-          all: component.total + resource.total + endpoint.total,
+          all: component.total + agent.total + resource.total + endpoint.total,
           component: component.total,
+          agent: agent.total,
           resource: resource.total,
           endpoint: endpoint.total,
         },
         typesByKind: {
           component: component.types,
+          agent: agent.types,
           resource: resource.types,
           endpoint: endpoint.types,
         },

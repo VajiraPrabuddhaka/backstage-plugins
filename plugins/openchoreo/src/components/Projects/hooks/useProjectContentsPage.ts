@@ -7,14 +7,16 @@ import {
   hasReleaseLines,
   CHOREO_LABELS,
   ENDPOINT_SCOPE,
+  type AgentReleaseBindingResource,
 } from '@openchoreo/backstage-plugin-common';
 import { useOpenChoreoQuery } from '@openchoreo/backstage-plugin-react';
 import {
   openChoreoClientApiRef,
   type EndpointEnvironment,
 } from '../../../api/OpenChoreoClientApi';
+import { readinessOf } from '../../AgentOverview/agentOverviewUtils';
 
-/** Per-environment deployment status, shared by Components, Resources and Endpoints. */
+/** Per-environment deployment status, shared by every kind the table lists. */
 export interface EnvironmentDeploymentStatus {
   isDeployed: boolean;
   /** Status from the (Resource)ReleaseBinding: Ready, NotReady, Failed, etc. */
@@ -33,7 +35,11 @@ export interface ReleaseLineDeployments {
 }
 
 /** Entity kinds surfaced in the project's "Project Contents" table. */
-export type ProjectContentKind = 'component' | 'resource' | 'endpoint';
+export type ProjectContentKind =
+  | 'component'
+  | 'agent'
+  | 'resource'
+  | 'endpoint';
 
 /** A single row in the unified Project Contents table. */
 export interface ProjectContentItem {
@@ -137,6 +143,26 @@ function endpointDeploymentStatus(
   );
 }
 
+/**
+ * An Agent's per-environment state from its AgentReleaseBindings, as the
+ * binding-like status the Deployment column renders.
+ */
+function agentDeploymentStatus(
+  bindings: AgentReleaseBindingResource[],
+): DeploymentStatusByEnv {
+  return toDeploymentStatus(
+    bindings.map(binding => {
+      const readiness = readinessOf(binding);
+      return {
+        environment: binding.spec?.environment,
+        status: readiness.state === 'ready' ? 'Ready' : 'NotReady',
+        statusReason: readiness.reason,
+        statusMessage: readiness.message,
+      };
+    }),
+  );
+}
+
 function toDeploymentStatus(bindings?: BindingLike[]): DeploymentStatusByEnv {
   const status: DeploymentStatusByEnv = {};
   for (const binding of bindings ?? []) {
@@ -153,7 +179,7 @@ function toDeploymentStatus(bindings?: BindingLike[]): DeploymentStatusByEnv {
   return status;
 }
 
-const ALL_KINDS = ['Component', 'Resource', 'Endpoint'];
+const ALL_KINDS = ['Component', 'Agent', 'Resource', 'Endpoint'];
 
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
@@ -221,7 +247,9 @@ function buildOrderFields(
 function toBaseItem(entity: Entity): ProjectContentItem {
   const kindLower = entity.kind.toLowerCase();
   const kindValue: ProjectContentKind =
-    kindLower === 'resource' || kindLower === 'endpoint'
+    kindLower === 'agent' ||
+    kindLower === 'resource' ||
+    kindLower === 'endpoint'
       ? kindLower
       : 'component';
   return {
@@ -348,6 +376,15 @@ export function useProjectContentsPage(
       const entries = await Promise.all(
         baseItems.map(async (item): Promise<[string, RowDeployment]> => {
           try {
+            if (item.kind === 'agent') {
+              const bindings = await client.fetchAgentReleaseBindings(
+                item.entity,
+              );
+              return [
+                rowKey(item),
+                { status: agentDeploymentStatus(bindings) },
+              ];
+            }
             if (item.kind === 'endpoint') {
               const envs = await client.fetchEndpointEnvironmentInfo(
                 item.entity,
