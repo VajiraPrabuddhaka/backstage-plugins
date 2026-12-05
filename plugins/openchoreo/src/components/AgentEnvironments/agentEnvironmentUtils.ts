@@ -9,6 +9,11 @@ import {
   envResourceName,
   formatServiceURL,
 } from '../EndpointEnvironments/endpointEnvironmentUtils';
+import type {
+  EndpointInfo,
+  EndpointURLDetails,
+} from '../Environments/hooks/useEnvironmentData';
+import { getEnvironmentStatusVariant } from '../Environments/hooks/useEnvironmentStatusVariant';
 
 export { envResourceName } from '../EndpointEnvironments/endpointEnvironmentUtils';
 
@@ -68,17 +73,15 @@ export function overridesActionFor(
 }
 
 /**
- * Maps an environment's binding state to a StatusBadge variant, so the canvas
+ * Maps an environment's binding state to a StatusBadge variant with the
+ * Component's classifier, which the detail panel uses too, so the canvas
  * tile and the detail panel always show the same badge for the same env.
  */
 export function deriveAgentEnvBadgeStatus(
   env: AgentDeployEnvironment,
 ): StatusType {
   if (!env.bindingName) return 'not-deployed';
-  if (env.status === 'Ready') return 'active';
-  if (env.status === 'Failed') return 'failed';
-  if (env.status === 'NotReady') return 'pending';
-  return 'unknown';
+  return getEnvironmentStatusVariant(env.status, env.statusReason).variant;
 }
 
 /** What the Deploy tab selects when the user hasn't chosen anything. */
@@ -238,6 +241,52 @@ export function agentEndpointUrls(
       ...gatewayUrls('Internal', endpoint.internalURLs),
       ...gatewayUrls('External', endpoint.externalURLs),
     ],
+  }));
+}
+
+function urlDetails(
+  url: EndpointStatus['serviceURL'],
+): EndpointURLDetails | undefined {
+  if (!url?.host) return undefined;
+  return {
+    scheme: url.scheme ?? '',
+    host: url.host,
+    port: url.port ?? 0,
+    path: url.path,
+  };
+}
+
+/** Gateway URLs keyed by scheme, https first, as the backend orders a Component's. */
+function gatewayUrlDetails(
+  urls: GatewayUrls,
+): Record<string, EndpointURLDetails> | undefined {
+  const entries: Array<[string, EndpointURLDetails]> = [];
+  for (const [scheme, url] of Object.entries(urls ?? {})) {
+    const details = urlDetails(url);
+    if (details) entries.push([scheme, details]);
+  }
+  if (entries.length === 0) return undefined;
+  const isHttps = ([, d]: [string, EndpointURLDetails]) =>
+    d.scheme.toLowerCase() === 'https';
+  return Object.fromEntries([
+    ...entries.filter(isHttps),
+    ...entries.filter(e => !isHttps(e)),
+  ]);
+}
+
+/**
+ * The endpoints of an agent in an environment in the shape that the
+ * Component panel's Endpoints section and its URLs dialog read.
+ */
+export function agentEndpointInfos(
+  binding?: AgentReleaseBindingResource,
+): EndpointInfo[] {
+  return (binding?.status?.endpoints ?? []).map(endpoint => ({
+    name: endpoint.name,
+    type: endpoint.type,
+    serviceURL: urlDetails(endpoint.serviceURL),
+    internalURLs: gatewayUrlDetails(endpoint.internalURLs),
+    externalURLs: gatewayUrlDetails(endpoint.externalURLs),
   }));
 }
 

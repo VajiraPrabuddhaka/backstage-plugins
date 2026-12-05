@@ -25,8 +25,8 @@ import { useNotification } from '../../hooks';
 import { NotificationBanner } from '../Environments/components';
 import { NoEnvironmentsEmptyState } from '../Environments/components/NoEnvironmentsEmptyState';
 import { getMissingRequiredFields } from '../Environments/overridesUtils';
+import { useDeployFlowCanvasStyles } from '../Environments/styles';
 import { PipelineDeployCanvas } from '../PipelineDeployCanvas';
-import { useResourceDeployFlowCanvasStyles } from '../ResourceEnvironments/styles';
 import { useAgent } from '../AgentOverview';
 import {
   AgentEnvironmentsProvider,
@@ -103,7 +103,9 @@ function successMessage(
  * environment to an earlier or later one.
  */
 export const AgentEnvironmentsList = () => {
-  const canvasClasses = useResourceDeployFlowCanvasStyles();
+  // The Component's split view: its right-hand frame has no border, as the
+  // detail panel and the Set up pane draw their own, like the Component's.
+  const canvasClasses = useDeployFlowCanvasStyles();
   const { entity } = useEntity();
   const client = useApi(openChoreoClientApiRef);
   const notification = useNotification();

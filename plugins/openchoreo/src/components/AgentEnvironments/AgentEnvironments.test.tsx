@@ -279,7 +279,9 @@ describe('AgentEnvironmentsList', () => {
     env.binding!.status!.endpoints = [];
     renderList(mockClient([env, stagingEnv()]));
 
-    expect(await screen.findByText('Conditions')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /View K8s Artifacts/ }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Chat' }),
     ).not.toBeInTheDocument();
@@ -296,16 +298,93 @@ describe('AgentEnvironmentsList', () => {
     });
     expect(within(devTile).getByText('8bbc496dd')).toBeInTheDocument();
 
-    // Development is selected by default, as the agent runs there.
-    expect(await screen.findByText('Conditions')).toBeInTheDocument();
+    // Development is selected by default, as the agent runs there. The panel
+    // is laid out as the Component's: no Conditions section or failure
+    // banner for a healthy binding, and one endpoint URL with the rest
+    // behind View All.
+    expect(
+      await screen.findByRole('button', { name: 'View release' }),
+    ).toBeInTheDocument();
     expect(screen.getAllByText(NEW).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Latest')).not.toBeInTheDocument();
+    expect(screen.queryByText('Conditions')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('Project:')).toBeInTheDocument();
     expect(
-      screen.getByText('AgentReleaseBinding is ready'),
+      screen.getByRole('link', {
+        name: 'http://support-triage.dp-dev.svc.cluster.local:8001',
+      }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Endpoints (1)')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'View All' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Endpoint URLs')).toBeInTheDocument();
+    expect(within(dialog).getByText('a2a')).toBeInTheDocument();
+  });
+
+  it('opens the release an environment runs', async () => {
+    renderList(mockClient([devEnv(), stagingEnv()]));
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'View release' }),
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Releases')).toBeInTheDocument();
+  });
+
+  it('shows the controller message of a failed binding', async () => {
+    renderList(
+      mockClient([
+        devEnv({
+          status: 'Failed',
+          statusReason: 'RenderingFailed',
+          statusMessage: "Invalid trait configuration for 'auth'",
+        }),
+        stagingEnv(),
+      ]),
+    );
+
+    const banner = await screen.findByRole('alert');
+    expect(banner).toHaveTextContent("Invalid trait configuration for 'auth'");
+    expect(banner).toHaveTextContent('Reason: RenderingFailed');
+  });
+
+  it('falls back to the message of the Ready condition for a failed binding', async () => {
+    const env = devEnv({
+      status: 'Failed',
+      statusReason: 'ResourceApplyFailed',
+    });
+    env.binding!.status!.conditions = [
+      {
+        type: 'Ready',
+        status: 'False',
+        reason: 'ResourceApplyFailed',
+        message: 'could not apply Deployment',
+        lastTransitionTime: '2026-12-05T10:05:00Z',
+      },
+    ];
+    renderList(mockClient([env, stagingEnv()]));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'could not apply Deployment',
+    );
+  });
+
+  it('offers only the overrides, disabled, where the agent does not run', async () => {
+    renderList(mockClient([devEnv(), stagingEnv()]));
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Select environment Staging' }),
+    );
+
     expect(
-      screen.getByText('http://support-triage.dp-dev.svc.cluster.local:8001'),
-    ).toBeInTheDocument();
+      await screen.findByRole('button', { name: 'Configure overrides' }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: /Change release/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Danger zone')).not.toBeInTheDocument();
   });
 
   it('opens the runtime of the agent in an environment', async () => {
@@ -495,7 +574,7 @@ describe('AgentEnvironmentsList', () => {
     ).toBeDisabled();
   });
 
-  it('shows what a binding still waits on', async () => {
+  it('shows a binding that waits on its dependencies as pending', async () => {
     const staging = stagingEnv({
       bindingName: 'support-triage-staging',
       releaseName: NEW,
@@ -533,11 +612,21 @@ describe('AgentEnvironmentsList', () => {
       await screen.findByRole('button', { name: 'Select environment Staging' }),
     );
 
-    expect(await screen.findByText('Waiting on (1)')).toBeInTheDocument();
-    expect(screen.getByText('agent:default/billing-agent')).toBeInTheDocument();
+    // As on the Component panel, the panel shows the pending badge, with no
+    // list of what the binding waits on and no failure banner. The tile
+    // counts the dependencies.
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByTestId('status-badge')
+          .filter(badge => badge.textContent === 'pending'),
+      ).toHaveLength(2),
+    );
+    expect(screen.queryByText(/Waiting on/)).not.toBeInTheDocument();
     expect(
-      screen.getByText('billing-agent is not deployed to staging'),
-    ).toBeInTheDocument();
+      screen.queryByText('billing-agent is not deployed to staging'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     const stagingTile = screen.getByRole('button', {
       name: 'Select environment Staging',
     });

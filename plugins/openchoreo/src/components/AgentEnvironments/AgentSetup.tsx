@@ -32,10 +32,8 @@ import {
   type AgentDeployEnvironment,
 } from '../../api/OpenChoreoClientApi';
 import { getErrorMessage } from '../../utils/errorUtils';
-import {
-  useResourceEnvironmentDetailPanelStyles,
-  useResourceSetupCardCompactStyles,
-} from '../ResourceEnvironments/styles';
+import { useEnvironmentDetailPanelStyles } from '../Environments/styles';
+import { useResourceSetupCardCompactStyles } from '../ResourceEnvironments/styles';
 import { formatRelativeTime } from '../Environments/components/releaseFormatters';
 import {
   useAgentEnvironmentsContext,
@@ -180,7 +178,7 @@ export const AgentSetupDetailPane = ({
   firstEnvironment: AgentDeployEnvironment;
   onClose: () => void;
 }) => {
-  const classes = useResourceEnvironmentDetailPanelStyles();
+  const classes = useEnvironmentDetailPanelStyles();
   const {
     autoDeploy,
     releases,

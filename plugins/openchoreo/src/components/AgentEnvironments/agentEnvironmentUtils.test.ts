@@ -2,6 +2,7 @@ import type { AgentDeployEnvironment } from '../../api/OpenChoreoClientApi';
 import { bindingFixture } from '../AgentOverview/testFixtures';
 import {
   agentBindingChangeOf,
+  agentEndpointInfos,
   agentEndpointUrls,
   computeAgentReleaseDrift,
   deriveAgentEnvBadgeStatus,
@@ -41,6 +42,25 @@ describe('deriveAgentEnvBadgeStatus', () => {
     expect(
       deriveAgentEnvBadgeStatus(env('Development', deployed('r1', 'Failed'))),
     ).toBe('failed');
+  });
+
+  it('reads the reasons of an undeployed or suspended binding as a Component does', () => {
+    expect(
+      deriveAgentEnvBadgeStatus(
+        env('Development', {
+          ...deployed('r1', 'NotReady'),
+          statusReason: 'ResourcesUndeployed',
+        }),
+      ),
+    ).toBe('undeployed');
+    expect(
+      deriveAgentEnvBadgeStatus(
+        env('Development', {
+          ...deployed('r1', 'Ready'),
+          statusReason: 'ReadyWithSuspendedResources',
+        }),
+      ),
+    ).toBe('suspended');
   });
 });
 
@@ -153,6 +173,61 @@ describe('agentEndpointUrls', () => {
         ],
       },
     ]);
+  });
+});
+
+describe('agentEndpointInfos', () => {
+  it('maps each endpoint to the shape the Component panel reads, https first', () => {
+    const binding = bindingFixture({
+      endpoints: [
+        {
+          name: 'a2a',
+          type: 'A2A',
+          serviceURL: {
+            scheme: 'http',
+            host: 'support-triage.dp-dev.svc.cluster.local',
+            port: 8001,
+          },
+          externalURLs: {
+            http: { scheme: 'http', host: 'triage.example.com', port: 80 },
+            https: {
+              scheme: 'https',
+              host: 'triage.example.com',
+              path: '/a2a',
+            },
+          },
+        },
+      ],
+    });
+
+    const [endpoint] = agentEndpointInfos(binding);
+    expect(endpoint).toEqual({
+      name: 'a2a',
+      type: 'A2A',
+      serviceURL: {
+        scheme: 'http',
+        host: 'support-triage.dp-dev.svc.cluster.local',
+        port: 8001,
+        path: undefined,
+      },
+      internalURLs: undefined,
+      externalURLs: {
+        https: {
+          scheme: 'https',
+          host: 'triage.example.com',
+          port: 0,
+          path: '/a2a',
+        },
+        http: {
+          scheme: 'http',
+          host: 'triage.example.com',
+          port: 80,
+          path: undefined,
+        },
+      },
+    });
+    expect(Object.keys(endpoint.externalURLs!)).toEqual(['https', 'http']);
+    expect(agentEndpointInfos(undefined)).toEqual([]);
   });
 });
 
