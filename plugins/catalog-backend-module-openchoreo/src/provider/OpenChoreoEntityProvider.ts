@@ -49,6 +49,7 @@ import {
   extractWorkloadResourceDependencies,
   filterDependenciesWithSchema,
   findMainWorkload,
+  resolveAgentOwner,
   resolveComponentOwner,
   resolveProvidesAndConsumes,
   withoutMainReleaseLine,
@@ -79,6 +80,9 @@ import {
   translateNewEndpointToEntities,
   translateNewEndpointTypeToEntity,
   translateNewClusterEndpointTypeToEntity,
+  translateNewAgentToEntity,
+  translateNewAgentTypeToEntity,
+  translateNewClusterAgentTypeToEntity,
   translateNewTraitToEntity,
   translateNewWorkflowPlaneToEntity,
   translateNewWorkflowToEntity,
@@ -111,6 +115,9 @@ type NewEndpoint = OpenChoreoComponents['schemas']['Endpoint'];
 type NewEndpointType = OpenChoreoComponents['schemas']['EndpointType'];
 type NewClusterEndpointType =
   OpenChoreoComponents['schemas']['ClusterEndpointType'];
+type NewAgent = OpenChoreoComponents['schemas']['Agent'];
+type NewAgentType = OpenChoreoComponents['schemas']['AgentType'];
+type NewClusterAgentType = OpenChoreoComponents['schemas']['ClusterAgentType'];
 type NewTrait = OpenChoreoComponents['schemas']['Trait'];
 type NewClusterComponentType =
   OpenChoreoComponents['schemas']['ClusterComponentType'];
@@ -304,12 +311,15 @@ export class OpenChoreoEntityProvider implements EntityProvider {
           'openchoreo.releaseline',
           'openchoreo.endpoint',
           'openchoreo.endpointtype',
+          'openchoreo.agent',
+          'openchoreo.agenttype',
           'openchoreo.trait',
           'openchoreo.workflow',
           'openchoreo.workload',
           'openchoreo.clustercomponenttype',
           'openchoreo.clusterresourcetype',
           'openchoreo.clusterendpointtype',
+          'openchoreo.clusteragenttype',
           'openchoreo.clusterprojecttype',
           'openchoreo.clustertrait',
           'openchoreo.clusterworkflow',
@@ -915,6 +925,12 @@ export class OpenChoreoEntityProvider implements EntityProvider {
             }
           }
 
+          // Agents of the namespace. Their owner resolves like a
+          // Component's, so the project map built above is reused.
+          allEntities.push(
+            ...(await this.fetchAgentEntities(client, nsName, projectMap)),
+          );
+
           // Add all deduplicated pipeline entities for this namespace
           allEntities.push(...pipelineMap.values());
         } catch (error) {
@@ -1479,6 +1495,51 @@ export class OpenChoreoEntityProvider implements EntityProvider {
         }
       }
 
+      // Get agent types for each namespace
+      for (const ns of namespaces) {
+        const nsName = getName(ns)!;
+        try {
+          const agentTypes = await fetchAllPages<NewAgentType>(cursor =>
+            client
+              .GET('/api/v1/namespaces/{namespaceName}/agenttypes', {
+                params: {
+                  path: { namespaceName: nsName },
+                  query: { limit: 100, cursor },
+                },
+              })
+              .then(res => {
+                if (res.error)
+                  throw new Error(`Failed to fetch agent types for ${nsName}`);
+                return res.data;
+              }),
+          );
+
+          this.logger.debug(
+            `Found ${agentTypes.length} agent types in namespace: ${nsName}`,
+          );
+
+          for (const at of agentTypes) {
+            try {
+              allEntities.push(
+                translateNewAgentTypeToEntity(
+                  at,
+                  nsName,
+                  this.translatorContext,
+                ),
+              );
+            } catch (err) {
+              this.logger.warn(
+                `Failed to translate AgentType ${getName(at)}: ${err}`,
+              );
+            }
+          }
+        } catch (error) {
+          this.logger.warn(
+            `Failed to fetch agent types for namespace ${nsName}: ${error}`,
+          );
+        }
+      }
+
       // Get workflows for each namespace
       for (const ns of namespaces) {
         const nsName = getName(ns)!;
@@ -1828,6 +1889,40 @@ export class OpenChoreoEntityProvider implements EntityProvider {
         this.logger.warn(`Failed to fetch cluster endpoint types: ${error}`);
       }
 
+      // Fetch cluster agent types (once, not per namespace)
+      try {
+        const clusterAgentTypes = await fetchAllPages<NewClusterAgentType>(
+          cursor =>
+            client
+              .GET('/api/v1/clusteragenttypes', {
+                params: { query: { limit: 100, cursor } },
+              })
+              .then(res => {
+                if (res.error)
+                  throw new Error('Failed to fetch cluster agent types');
+                return res.data;
+              }),
+        );
+
+        this.logger.debug(
+          `Found ${clusterAgentTypes.length} cluster agent types`,
+        );
+
+        for (const cat of clusterAgentTypes) {
+          try {
+            allEntities.push(
+              translateNewClusterAgentTypeToEntity(cat, this.translatorContext),
+            );
+          } catch (err) {
+            this.logger.warn(
+              `Failed to translate ClusterAgentType ${getName(cat)}: ${err}`,
+            );
+          }
+        }
+      } catch (error) {
+        this.logger.warn(`Failed to fetch cluster agent types: ${error}`);
+      }
+
       // Fetch cluster project types (once, not per namespace)
       try {
         const clusterProjectTypes = await fetchAllPages<NewClusterProjectType>(
@@ -2116,6 +2211,68 @@ export class OpenChoreoEntityProvider implements EntityProvider {
   }
 
   /**
+   * Agent entities of a namespace, each owned like a Component: its own
+   * owner annotation, else its project's, else the default owner. A failure
+   * leaves the namespace's agents out of this sync instead of failing the
+   * whole sync.
+   */
+  private async fetchAgentEntities(
+    client: Awaited<ReturnType<typeof createAuthenticatedOpenChoreoApiClient>>,
+    namespaceName: string,
+    projectMap: Map<string, NewProject>,
+  ): Promise<Entity[]> {
+    try {
+      const agents = await fetchAllPages<NewAgent>(cursor =>
+        client
+          .GET('/api/v1/namespaces/{namespaceName}/agents', {
+            params: {
+              path: { namespaceName },
+              query: { limit: 100, cursor },
+            },
+          })
+          .then(res => {
+            if (res.error)
+              throw new Error(`Failed to fetch agents for ${namespaceName}`);
+            return res.data;
+          }),
+      );
+
+      this.logger.debug(
+        `Found ${agents.length} agents in namespace: ${namespaceName}`,
+      );
+
+      const entities: Entity[] = [];
+      for (const agent of agents) {
+        try {
+          const owner = resolveAgentOwner(
+            agent,
+            projectMap.get(agent.spec?.owner?.projectName ?? ''),
+            this.defaultOwner,
+          );
+          entities.push(
+            translateNewAgentToEntity(
+              agent,
+              namespaceName,
+              this.translatorContext,
+              owner,
+            ),
+          );
+        } catch (err) {
+          this.logger.warn(
+            `Failed to translate Agent ${getName(agent)}: ${err}`,
+          );
+        }
+      }
+      return entities;
+    } catch (error) {
+      this.logger.warn(
+        `Failed to fetch agents for namespace ${namespaceName}: ${error}`,
+      );
+      return [];
+    }
+  }
+
+  /**
    * Translates the release lines of a component, leaving out its implicit main line.
    * A failure leaves the component's lines out of this sync instead of
    * failing the whole sync.
@@ -2208,6 +2365,13 @@ export class OpenChoreoEntityProvider implements EntityProvider {
       e => e.kind === 'ClusterEndpointType',
     ).length;
     const endpointCount = allEntities.filter(e => e.kind === 'Endpoint').length;
+    const agentTypeCount = allEntities.filter(
+      e => e.kind === 'AgentType',
+    ).length;
+    const clusterAgentTypeCount = allEntities.filter(
+      e => e.kind === 'ClusterAgentType',
+    ).length;
+    const agentCount = allEntities.filter(e => e.kind === 'Agent').length;
     const clusterComponentTypeCount = allEntities.filter(
       e => e.kind === 'ClusterComponentType',
     ).length;
@@ -2234,7 +2398,7 @@ export class OpenChoreoEntityProvider implements EntityProvider {
       e => e.kind === 'ClusterWorkflow',
     ).length;
     this.logger.info(
-      `Successfully processed ${allEntities.length} entities (${domainCount} domains, ${systemCount} systems, ${componentCount} components, ${apiCount} apis, ${environmentCount} environments, ${notificationChannelCount} notification channels, ${dataplaneCount} dataplanes, ${workflowplaneCount} workflowplanes, ${observabilityplaneCount} observabilityplanes, ${pipelineCount} deployment pipelines, ${componentTypeCount} component types, ${traitTypeCount} trait types, ${resourceTypeCount} resource types, ${projectTypeCount} project types, ${resourceCount} resources, ${endpointTypeCount} endpoint types, ${clusterEndpointTypeCount} cluster endpoint types, ${endpointCount} endpoints, ${clusterComponentTypeCount} cluster component types, ${clusterResourceTypeCount} cluster resource types, ${clusterProjectTypeCount} cluster project types, ${clusterTraitTypeCount} cluster trait types, ${clusterDataplaneCount} cluster dataplanes, ${clusterObservabilityPlaneCount} cluster observability planes, ${clusterWorkflowPlaneCount} cluster workflow planes, ${workflowCount} workflows, ${clusterWorkflowCount} cluster workflows)`,
+      `Successfully processed ${allEntities.length} entities (${domainCount} domains, ${systemCount} systems, ${componentCount} components, ${apiCount} apis, ${environmentCount} environments, ${notificationChannelCount} notification channels, ${dataplaneCount} dataplanes, ${workflowplaneCount} workflowplanes, ${observabilityplaneCount} observabilityplanes, ${pipelineCount} deployment pipelines, ${componentTypeCount} component types, ${traitTypeCount} trait types, ${resourceTypeCount} resource types, ${projectTypeCount} project types, ${resourceCount} resources, ${endpointTypeCount} endpoint types, ${clusterEndpointTypeCount} cluster endpoint types, ${endpointCount} endpoints, ${agentTypeCount} agent types, ${clusterAgentTypeCount} cluster agent types, ${agentCount} agents, ${clusterComponentTypeCount} cluster component types, ${clusterResourceTypeCount} cluster resource types, ${clusterProjectTypeCount} cluster project types, ${clusterTraitTypeCount} cluster trait types, ${clusterDataplaneCount} cluster dataplanes, ${clusterObservabilityPlaneCount} cluster observability planes, ${clusterWorkflowPlaneCount} cluster workflow planes, ${workflowCount} workflows, ${clusterWorkflowCount} cluster workflows)`,
     );
   }
 }

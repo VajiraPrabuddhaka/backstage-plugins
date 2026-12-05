@@ -385,6 +385,100 @@ describe('matchesCatalogEntityCapability.apply', () => {
     });
   });
 
+  describe('Agent entities (project-scoped like Endpoint)', () => {
+    const agent = () =>
+      makeEntity('Agent', {
+        [CHOREO_ANNOTATIONS.NAMESPACE]: 'default',
+        [CHOREO_ANNOTATIONS.PROJECT]: 'support-desk',
+      });
+
+    it('matches a project-level allow via the PROJECT annotation', () => {
+      expect(
+        apply(agent(), {
+          agent: {
+            action: 'agent:view',
+            allowedPaths: ['ns/default/project/support-desk'],
+            deniedPaths: [],
+          },
+        }),
+      ).toBe(true);
+    });
+
+    it('hides the Agent without the agent:view action', () => {
+      expect(
+        apply(
+          agent(),
+          {
+            component: {
+              action: 'component:view',
+              allowedPaths: ['*'],
+              deniedPaths: [],
+            },
+          },
+          ['Component', 'Agent'],
+        ),
+      ).toBe(false);
+    });
+
+    it('a deny on a component of the project does not hide the Agent', () => {
+      expect(
+        apply(agent(), {
+          agent: {
+            action: 'agent:view',
+            allowedPaths: ['*'],
+            deniedPaths: [
+              'ns/default/project/support-desk/component/gitea-mcp',
+            ],
+          },
+        }),
+      ).toBe(true);
+    });
+
+    it('keeps AgentTypes at namespace level and ClusterAgentTypes global', () => {
+      const agentType = makeEntity('AgentType', {
+        [CHOREO_ANNOTATIONS.NAMESPACE]: 'default',
+      });
+      expect(
+        apply(agentType, {
+          agenttype: {
+            action: 'agenttype:view',
+            allowedPaths: ['ns/default/project/support-desk'],
+            deniedPaths: [],
+          },
+        }),
+      ).toBe(false);
+      expect(
+        apply(agentType, {
+          agenttype: {
+            action: 'agenttype:view',
+            allowedPaths: ['ns/default'],
+            deniedPaths: [],
+          },
+        }),
+      ).toBe(true);
+
+      const clusterAgentType = makeEntity('ClusterAgentType', {});
+      expect(
+        apply(clusterAgentType, {
+          clusteragenttype: {
+            action: 'clusteragenttype:view',
+            allowedPaths: ['ns/default'],
+            deniedPaths: [],
+          },
+        }),
+      ).toBe(false);
+      expect(
+        apply(clusterAgentType, {
+          clusteragenttype: {
+            action: 'clusteragenttype:view',
+            allowedPaths: ['*'],
+            deniedPaths: [],
+          },
+        }),
+      ).toBe(true);
+    });
+  });
+
   describe('cluster-scoped entities', () => {
     it('allows ClusterDataplane only when global wildcard "*" is allowed', () => {
       const entity = makeEntity('ClusterDataplane', {});
@@ -635,6 +729,23 @@ describe('matchesCatalogEntityCapability.toQuery', () => {
       expect(serialized).toContain(CHOREO_ANNOTATIONS.PROJECT);
       expect(serialized).toContain('payments');
       expect(serialized).toContain('"not"');
+    });
+  });
+
+  describe('Agent kind', () => {
+    it('keys the project-level filter off the PROJECT annotation', () => {
+      const result = toQuery({
+        agent: {
+          action: 'agent:view',
+          allowedPaths: ['ns/default/project/support-desk'],
+          deniedPaths: [],
+        },
+      }) as any;
+
+      const serialized = JSON.stringify(result);
+      expect(serialized).toContain(CHOREO_ANNOTATIONS.PROJECT);
+      expect(serialized).toContain('support-desk');
+      expect(serialized).not.toContain(CHOREO_ANNOTATIONS.PROJECT_ID);
     });
   });
 

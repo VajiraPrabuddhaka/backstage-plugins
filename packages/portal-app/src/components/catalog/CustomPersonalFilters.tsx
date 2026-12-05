@@ -25,6 +25,19 @@ import { usePersonalFilterStyles } from './styles';
 
 const whiteIconStyle = { color: 'inherit' } as const;
 
+/** Kinds whose catalog list can be filtered by project. */
+const PROJECT_FILTER_KINDS = new Set([
+  'component',
+  'agent',
+  'api',
+  'resource',
+  'endpoint',
+]);
+
+function isProjectFilterKind(kind: string | undefined): kind is string {
+  return !!kind && PROJECT_FILTER_KINDS.has(kind);
+}
+
 function toQueryArray(value: string | string[] | undefined): string[] {
   if (!value) return [];
   if (Array.isArray(value)) return value.filter(Boolean);
@@ -293,12 +306,7 @@ export const ProjectChip = () => {
       setSelectedProjects([]);
       updateFilters({ project: undefined } as any);
     }
-    if (
-      kindLower !== 'component' &&
-      kindLower !== 'api' &&
-      kindLower !== 'resource' &&
-      kindLower !== 'endpoint'
-    ) {
+    if (!isProjectFilterKind(kindLower)) {
       setAvailableProjects([]);
       return undefined;
     }
@@ -322,12 +330,7 @@ export const ProjectChip = () => {
   }, [kind, catalogApi]);
 
   useEffect(() => {
-    if (
-      kindLower !== 'component' &&
-      kindLower !== 'api' &&
-      kindLower !== 'resource' &&
-      kindLower !== 'endpoint'
-    ) {
+    if (!isProjectFilterKind(kindLower)) {
       return;
     }
     const prevQueryProjects = prevQueryProjectsRef.current;
@@ -354,12 +357,7 @@ export const ProjectChip = () => {
     } as any);
   }, [kindLower, queryProjects, selectedProjects, updateFilters]);
 
-  if (
-    kindLower !== 'component' &&
-    kindLower !== 'api' &&
-    kindLower !== 'resource' &&
-    kindLower !== 'endpoint'
-  ) {
+  if (!isProjectFilterKind(kindLower)) {
     return null;
   }
 

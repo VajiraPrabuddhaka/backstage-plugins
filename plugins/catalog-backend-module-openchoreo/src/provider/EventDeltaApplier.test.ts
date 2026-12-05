@@ -136,6 +136,8 @@ describe('EventDeltaApplier.handleEvent', () => {
         'template:test-ns/template-endpoint-order',
       ],
     },
+    { kind: 'Agent', expectedRefs: ['agent:test-ns/order'] },
+    { kind: 'AgentType', expectedRefs: ['agenttype:test-ns/order'] },
     { kind: 'Workflow', expectedRefs: ['workflow:test-ns/order'] },
   ];
 
@@ -188,6 +190,10 @@ describe('EventDeltaApplier.handleEvent', () => {
         'clusterendpointtype:openchoreo-cluster/global',
         'template:openchoreo-cluster/template-endpoint-global',
       ],
+    },
+    {
+      kind: 'ClusterAgentType',
+      expectedRefs: ['clusteragenttype:openchoreo-cluster/global'],
     },
     {
       kind: 'ClusterProjectType',
@@ -1443,5 +1449,148 @@ describe('EventDeltaApplier endpoint refresh', () => {
     expect(removal.removed.map((r: any) => r.entityRef)).toEqual([
       'api:test-ns/endpoint-orders-api',
     ]);
+  });
+});
+
+describe('EventDeltaApplier agent refresh', () => {
+  let applyMutation: jest.Mock;
+  let connection: EntityProviderConnection;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    applyMutation = jest.fn();
+    connection = { applyMutation, refresh: jest.fn() } as any;
+  });
+
+  const ok = (data: unknown) => ({
+    data,
+    error: undefined,
+    response: { ok: true, status: 200 },
+  });
+
+  const agent = {
+    metadata: { name: 'support-triage', namespace: 'test-ns' },
+    spec: {
+      owner: { projectName: 'support-desk' },
+      agentType: { kind: 'AgentType', name: 'support-desk-agent' },
+      models: { resources: [{ ref: 'openrouter' }] },
+      tools: {
+        mcp: [
+          {
+            component: { name: 'gitea-mcp', endpoint: 'mcp' },
+            envBindings: {},
+          },
+        ],
+      },
+    },
+    status: { conditions: [{ type: 'Ready', status: 'True' }] },
+  };
+
+  it("upserts the Agent with its project's owner", async () => {
+    mockGET.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith('/agents/{agentName}')
+          ? ok(agent)
+          : ok({
+              metadata: {
+                name: 'support-desk',
+                annotations: { 'backstage.io/owner': 'group:default/desk' },
+              },
+            }),
+      ),
+    );
+
+    await newApplier(connection).handleEvent(
+      'Agent',
+      'support-triage',
+      'test-ns',
+      'updated',
+    );
+
+    expect(applyMutation).toHaveBeenCalledTimes(1);
+    const [added] = applyMutation.mock.calls[0][0].added;
+    expect(added.entity.kind).toBe('Agent');
+    expect(added.entity.spec).toEqual({
+      type: 'support-desk-agent',
+      owner: 'group:default/desk',
+      system: 'support-desk',
+      dependsOn: ['component:test-ns/gitea-mcp', 'resource:test-ns/openrouter'],
+    });
+  });
+
+  it('keeps the default owner when the project cannot be read', async () => {
+    mockGET.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith('/agents/{agentName}')
+          ? ok(agent)
+          : {
+              data: undefined,
+              error: { message: 'boom' },
+              response: { ok: false, status: 500 },
+            },
+      ),
+    );
+
+    await newApplier(connection).handleEvent(
+      'Agent',
+      'support-triage',
+      'test-ns',
+      'created',
+    );
+
+    const [added] = applyMutation.mock.calls[0][0].added;
+    expect(added.entity.spec.owner).toBe('group:default/test-owner');
+  });
+
+  it('upserts an AgentType and a ClusterAgentType', async () => {
+    mockGET.mockResolvedValue(
+      ok({
+        metadata: { name: 'support-desk-agent' },
+        spec: { workloadType: 'deployment', resources: [{ id: 'deployment' }] },
+      }),
+    );
+    const applier = newApplier(connection);
+
+    await applier.handleEvent(
+      'AgentType',
+      'support-desk-agent',
+      'test-ns',
+      'created',
+    );
+    await applier.handleEvent(
+      'ClusterAgentType',
+      'support-desk-agent',
+      undefined,
+      'created',
+    );
+
+    const added = applyMutation.mock.calls.map(c => c[0].added[0].entity);
+    expect(
+      added.map(e => `${e.kind}:${e.metadata.namespace}/${e.metadata.name}`),
+    ).toEqual([
+      'AgentType:test-ns/support-desk-agent',
+      'ClusterAgentType:openchoreo-cluster/support-desk-agent',
+    ]);
+  });
+
+  it("ignores the workload of an agent's build", async () => {
+    mockGET.mockResolvedValue(
+      ok({
+        metadata: { name: 'support-triage-workload', namespace: 'test-ns' },
+        spec: {
+          owner: { projectName: 'support-desk', agentName: 'support-triage' },
+        },
+      }),
+    );
+
+    await newApplier(connection).handleEvent(
+      'Workload',
+      'support-triage-workload',
+      'test-ns',
+      'updated',
+    );
+
+    expect(mockGET).toHaveBeenCalledTimes(1);
+    expect(applyMutation).not.toHaveBeenCalled();
   });
 });

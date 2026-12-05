@@ -44,6 +44,9 @@ import type {
   EndpointBackendV1alpha1,
   EndpointTypeEntityV1alpha1,
   ClusterEndpointTypeEntityV1alpha1,
+  AgentEntityV1alpha1,
+  AgentTypeEntityV1alpha1,
+  ClusterAgentTypeEntityV1alpha1,
   DeploymentPipelineEntityV1alpha1,
   ObservabilityAlertsNotificationChannelEntityV1alpha1,
   ReleaseLineEntityV1alpha1,
@@ -94,6 +97,9 @@ type NewEndpoint = OpenChoreoComponents['schemas']['Endpoint'];
 type NewEndpointType = OpenChoreoComponents['schemas']['EndpointType'];
 type NewClusterEndpointType =
   OpenChoreoComponents['schemas']['ClusterEndpointType'];
+type NewAgent = OpenChoreoComponents['schemas']['Agent'];
+type NewAgentType = OpenChoreoComponents['schemas']['AgentType'];
+type NewClusterAgentType = OpenChoreoComponents['schemas']['ClusterAgentType'];
 type NewNamespace = OpenChoreoComponents['schemas']['Namespace'];
 type NewAgentConnectionStatus =
   OpenChoreoComponents['schemas']['AgentConnectionStatus'];
@@ -2562,6 +2568,8 @@ export function translateEndpointToEntities(
     ownerComponent?: string;
     /** The owning component's release line, when a line owns it. */
     ownerReleaseLine?: string;
+    /** The owning agent, when an agent rather than the project owns it. */
+    ownerAgent?: string;
     typeName: string;
     typeKind: 'EndpointType' | 'ClusterEndpointType';
     visibility: string[];
@@ -2605,6 +2613,9 @@ export function translateEndpointToEntities(
           [CHOREO_ANNOTATIONS.ENDPOINT_OWNER_RELEASE_LINE]:
             endpoint.ownerReleaseLine,
         }),
+        ...(endpoint.ownerAgent && {
+          [CHOREO_ANNOTATIONS.ENDPOINT_OWNER_AGENT]: endpoint.ownerAgent,
+        }),
         [CHOREO_ANNOTATIONS.ENDPOINTTYPE]: endpoint.typeName,
         [CHOREO_ANNOTATIONS.ENDPOINTTYPE_KIND]: endpoint.typeKind,
         [CHOREO_ANNOTATIONS.ENDPOINT_VISIBILITY]: endpoint.visibility.join(','),
@@ -2616,7 +2627,9 @@ export function translateEndpointToEntities(
       labels: {
         [CHOREO_LABELS.MANAGED]: 'true',
         // Always set, so views can select project-owned Endpoints with a
-        // value (the catalog can't filter on a missing field).
+        // value (the catalog can't filter on a missing field). An Endpoint
+        // an agent owns stays project-scoped: the agent has no page to
+        // manage its Endpoints on yet, so the project lists it.
         [CHOREO_LABELS.ENDPOINT_SCOPE]: endpoint.ownerComponent
           ? ENDPOINT_SCOPE.COMPONENT
           : ENDPOINT_SCOPE.PROJECT,
@@ -2740,6 +2753,7 @@ export function translateNewEndpointToEntities(
       projectName: spec?.owner?.projectName ?? '',
       ownerComponent: spec?.owner?.componentName || undefined,
       ownerReleaseLine: spec?.owner?.releaseLineName || undefined,
+      ownerAgent: spec?.owner?.agentName || undefined,
       typeName: spec?.type?.name ?? '',
       typeKind,
       visibility: (spec?.visibility ?? []).map(String),
@@ -2753,6 +2767,10 @@ export function translateNewEndpointToEntities(
             releaseLine: ref.component.releaseLine,
           }),
         }),
+        ...(ref.agent && {
+          agent: ref.agent.name,
+          endpoint: ref.agent.endpoint,
+        }),
         ...(ref.weight !== undefined && { weight: ref.weight }),
       })),
       schema: spec?.schema
@@ -2763,5 +2781,302 @@ export function translateNewEndpointToEntities(
     },
     namespaceName,
     { locationKey: ctx.providerName, defaultOwner: ctx.defaultOwner },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Agent family
+// ---------------------------------------------------------------------------
+
+/** Ids of the resource templates of a (Cluster)AgentType. */
+function agentTypeResourceIds(
+  resources: Array<{ id: string }> | undefined,
+): string[] {
+  return (resources ?? []).map(r => r.id);
+}
+
+/**
+ * Translates an OpenChoreo AgentType to a Backstage AgentType entity.
+ * Namespaced platform-engineer template; emits partOf Domain via
+ * spec.domain (handled by AgentTypeEntityProcessor), mirroring EndpointType.
+ */
+export function translateAgentTypeToEntity(
+  at: {
+    name: string;
+    displayName?: string;
+    description?: string;
+    workloadType?: string;
+    resources?: string[];
+    createdAt?: string;
+    deletionTimestamp?: string;
+  },
+  namespaceName: string,
+  config: EntityTranslationConfig,
+): AgentTypeEntityV1alpha1 {
+  return {
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'AgentType',
+    metadata: {
+      name: at.name,
+      namespace: namespaceName,
+      title: at.displayName || at.name,
+      description: at.description || `${at.name} agent type`,
+      tags: ['openchoreo', 'agent-type', 'platform-engineering'],
+      annotations: {
+        'backstage.io/managed-by-location': `provider:${config.locationKey}`,
+        'backstage.io/managed-by-origin-location': `provider:${config.locationKey}`,
+        [CHOREO_ANNOTATIONS.NAMESPACE]: namespaceName,
+        [CHOREO_ANNOTATIONS.CREATED_AT]: at.createdAt || '',
+        ...(at.deletionTimestamp && {
+          [CHOREO_ANNOTATIONS.DELETION_TIMESTAMP]: at.deletionTimestamp,
+        }),
+      },
+      labels: {
+        [CHOREO_LABELS.MANAGED]: 'true',
+      },
+    },
+    spec: {
+      domain: `default/${namespaceName}`,
+      ...(at.workloadType && { workloadType: at.workloadType }),
+      ...(at.resources?.length && { resources: at.resources }),
+    },
+  };
+}
+
+/**
+ * Translates an OpenChoreo ClusterAgentType to a Backstage ClusterAgentType
+ * entity in the `openchoreo-cluster` pseudo-namespace.
+ */
+export function translateClusterAgentTypeToEntity(
+  cat: {
+    name: string;
+    displayName?: string;
+    description?: string;
+    workloadType?: string;
+    resources?: string[];
+    createdAt?: string;
+    deletionTimestamp?: string;
+  },
+  config: EntityTranslationConfig,
+): ClusterAgentTypeEntityV1alpha1 {
+  return {
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'ClusterAgentType',
+    metadata: {
+      name: cat.name,
+      namespace: 'openchoreo-cluster',
+      title: cat.displayName || cat.name,
+      description: cat.description || `${cat.name} cluster agent type`,
+      tags: ['openchoreo', 'cluster-agent-type', 'platform-engineering'],
+      annotations: {
+        'backstage.io/managed-by-location': `provider:${config.locationKey}`,
+        'backstage.io/managed-by-origin-location': `provider:${config.locationKey}`,
+        [CHOREO_ANNOTATIONS.CREATED_AT]: cat.createdAt || '',
+        ...(cat.deletionTimestamp && {
+          [CHOREO_ANNOTATIONS.DELETION_TIMESTAMP]: cat.deletionTimestamp,
+        }),
+      },
+      labels: {
+        [CHOREO_LABELS.MANAGED]: 'true',
+      },
+    },
+    spec: {
+      ...(cat.workloadType && { workloadType: cat.workloadType }),
+      ...(cat.resources?.length && { resources: cat.resources }),
+    },
+  };
+}
+
+/**
+ * Entity refs of what an agent calls, in the order the Agent declares them:
+ * the components serving its MCP servers, the agents it calls over A2A, the
+ * Endpoints it reaches a tool or a model through, and its model Resources.
+ * Each target is named once. Targets live in the agent's namespace, which is
+ * also the catalog namespace of their entities.
+ */
+export function agentDependsOnRefs(
+  spec: NewAgent['spec'],
+  namespaceName: string,
+): string[] {
+  const refs = new Set<string>();
+  const add = (kind: string, name: string | undefined) => {
+    if (name) refs.add(`${kind}:${namespaceName}/${name}`);
+  };
+  for (const tool of spec?.tools?.mcp ?? []) {
+    add('component', tool.component?.name);
+    add('endpoint', tool.endpoint?.name);
+  }
+  for (const tool of spec?.tools?.a2a ?? []) {
+    add('agent', tool.agent?.name);
+    add('endpoint', tool.endpoint?.name);
+  }
+  for (const model of spec?.models?.endpoints ?? []) {
+    add('endpoint', model.ref);
+  }
+  for (const model of spec?.models?.resources ?? []) {
+    add('resource', model.ref);
+  }
+  return [...refs];
+}
+
+/**
+ * Configuration for Agent entity translation.
+ */
+export interface AgentEntityTranslationConfig extends EntityTranslationConfig {
+  /** Owner ref used as `spec.owner`. */
+  defaultOwner: string;
+}
+
+/**
+ * Translates an OpenChoreo Agent to a Backstage Agent entity. The Agent
+ * belongs to its project (`spec.system`), is an instance of its
+ * (Cluster)AgentType (annotations, read by AgentEntityProcessor), and depends
+ * on what it calls (`spec.dependsOn`). The repository it builds from, when it
+ * has a workflow, sets the source location and branch, as for a Component.
+ */
+export function translateAgentToEntity(
+  agent: {
+    name: string;
+    uid?: string;
+    displayName?: string;
+    description?: string;
+    projectName: string;
+    typeName: string;
+    typeKind: 'AgentType' | 'ClusterAgentType';
+    dependsOn?: string[];
+    /** Parameters of the agent's build workflow, if it has one. */
+    workflowParameters?: Record<string, unknown>;
+    createdAt?: string;
+    deletionTimestamp?: string;
+    status?: string;
+  },
+  namespaceName: string,
+  config: AgentEntityTranslationConfig,
+): AgentEntityV1alpha1 {
+  return {
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'Agent',
+    metadata: {
+      name: agent.name,
+      namespace: namespaceName,
+      title: agent.displayName || agent.name,
+      description: agent.description || `${agent.name} agent`,
+      tags: ['openchoreo', 'agent', agent.typeName].filter(Boolean),
+      annotations: {
+        'backstage.io/managed-by-location': `provider:${config.locationKey}`,
+        'backstage.io/managed-by-origin-location': `provider:${config.locationKey}`,
+        [CHOREO_ANNOTATIONS.NAMESPACE]: namespaceName,
+        [CHOREO_ANNOTATIONS.PROJECT]: agent.projectName,
+        [CHOREO_ANNOTATIONS.AGENT]: agent.name,
+        ...(agent.uid && {
+          [CHOREO_ANNOTATIONS.AGENT_UID]: agent.uid,
+        }),
+        [CHOREO_ANNOTATIONS.AGENT_TYPE]: agent.typeName,
+        [CHOREO_ANNOTATIONS.AGENT_TYPE_KIND]: agent.typeKind,
+        [CHOREO_ANNOTATIONS.CREATED_AT]: agent.createdAt || '',
+        ...(agent.deletionTimestamp && {
+          [CHOREO_ANNOTATIONS.DELETION_TIMESTAMP]: agent.deletionTimestamp,
+        }),
+        ...(agent.status && {
+          [CHOREO_ANNOTATIONS.STATUS]: agent.status,
+        }),
+        ...(agent.workflowParameters &&
+          repositoryAnnotations({
+            componentWorkflow: { parameters: agent.workflowParameters },
+          } as ModelsComponent)),
+      },
+      labels: {
+        [CHOREO_LABELS.MANAGED]: 'true',
+      },
+    },
+    spec: {
+      type: agent.typeName,
+      owner: config.defaultOwner,
+      system: agent.projectName,
+      ...(agent.dependsOn &&
+        agent.dependsOn.length > 0 && { dependsOn: agent.dependsOn }),
+    },
+  };
+}
+
+/**
+ * Translates a new-API AgentType into a Backstage AgentType entity.
+ */
+export function translateNewAgentTypeToEntity(
+  at: NewAgentType,
+  namespaceName: string,
+  ctx: NewApiTranslatorContext,
+): AgentTypeEntityV1alpha1 {
+  return translateAgentTypeToEntity(
+    {
+      name: getName(at)!,
+      displayName: getDisplayName(at),
+      description: getDescription(at),
+      workloadType: at.spec?.workloadType,
+      resources: agentTypeResourceIds(at.spec?.resources),
+      createdAt: getCreatedAt(at),
+      deletionTimestamp: getDeletionTimestamp(at),
+    },
+    namespaceName,
+    { locationKey: ctx.providerName },
+  );
+}
+
+/**
+ * Translates a new-API ClusterAgentType into a Backstage ClusterAgentType
+ * entity.
+ */
+export function translateNewClusterAgentTypeToEntity(
+  cat: NewClusterAgentType,
+  ctx: NewApiTranslatorContext,
+): ClusterAgentTypeEntityV1alpha1 {
+  return translateClusterAgentTypeToEntity(
+    {
+      name: getName(cat)!,
+      displayName: getDisplayName(cat),
+      description: getDescription(cat),
+      workloadType: cat.spec?.workloadType,
+      resources: agentTypeResourceIds(cat.spec?.resources),
+      createdAt: getCreatedAt(cat),
+      deletionTimestamp: getDeletionTimestamp(cat),
+    },
+    { locationKey: ctx.providerName },
+  );
+}
+
+/**
+ * Translates a new-API Agent into a Backstage Agent entity. `owner` is the
+ * resolved owner ref (see `resolveAgentOwner`), and defaults to the context's
+ * default owner.
+ */
+export function translateNewAgentToEntity(
+  agent: NewAgent,
+  namespaceName: string,
+  ctx: NewApiTranslatorContext,
+  owner: string = ctx.defaultOwner,
+): AgentEntityV1alpha1 {
+  const spec = agent.spec;
+  return translateAgentToEntity(
+    {
+      name: getName(agent)!,
+      uid: getUid(agent),
+      displayName: getDisplayName(agent),
+      description: getDescription(agent),
+      projectName: spec?.owner?.projectName ?? '',
+      typeName: spec?.agentType?.name ?? '',
+      typeKind:
+        spec?.agentType?.kind === 'ClusterAgentType'
+          ? 'ClusterAgentType'
+          : 'AgentType',
+      dependsOn: agentDependsOnRefs(spec, namespaceName),
+      workflowParameters: spec?.workflow?.parameters as
+        | Record<string, unknown>
+        | undefined,
+      createdAt: getCreatedAt(agent),
+      deletionTimestamp: getDeletionTimestamp(agent),
+      status: isReady(agent) ? 'Ready' : 'Not Ready',
+    },
+    namespaceName,
+    { locationKey: ctx.providerName, defaultOwner: owner },
   );
 }

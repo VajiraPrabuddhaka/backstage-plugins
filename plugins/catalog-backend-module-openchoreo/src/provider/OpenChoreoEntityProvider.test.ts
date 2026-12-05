@@ -272,6 +272,34 @@ const k8sResource = {
   status: { conditions: [readyCondition] },
 };
 
+const k8sAgent = {
+  metadata: k8sMeta('triage-agent'),
+  spec: {
+    owner: { projectName: 'my-project' },
+    agentType: { kind: 'AgentType', name: 'langgraph' },
+    models: { resources: [{ ref: 'analytics-db' }] },
+    tools: {
+      mcp: [
+        {
+          component: { name: 'api-service', endpoint: 'mcp' },
+          envBindings: {},
+        },
+      ],
+    },
+  },
+  status: { conditions: [readyCondition] },
+};
+
+const k8sAgentType = {
+  metadata: k8sMeta('langgraph'),
+  spec: { workloadType: 'deployment', resources: [{ id: 'deployment' }] },
+};
+
+const k8sClusterAgentType = {
+  metadata: { ...k8sMeta('sandboxed'), namespace: '' },
+  spec: { workloadType: 'agent-sandbox', resources: [] },
+};
+
 const k8sTrait = {
   metadata: k8sMeta('ingress'),
   spec: { schema: { type: 'object' } },
@@ -487,8 +515,41 @@ describe('OpenChoreoEntityProvider', () => {
         '/api/v1/clusterprojecttypes': okData({
           items: [k8sClusterProjectType],
         }),
+        '/api/v1/namespaces/{namespaceName}/agents': okData({
+          items: [k8sAgent],
+        }),
+        '/api/v1/namespaces/{namespaceName}/agenttypes': okData({
+          items: [k8sAgentType],
+        }),
+        '/api/v1/clusteragenttypes': okData({
+          items: [k8sClusterAgentType],
+        }),
         '/api/v1/namespaces': okData({ items: [k8sNamespace] }),
       });
+    });
+
+    it('creates Agent, AgentType and ClusterAgentType entities', async () => {
+      const entities = await runProvider();
+
+      const [agent] = findEntities(entities, 'Agent');
+      expect(agent.metadata.namespace).toBe('test-ns');
+      expect(agent.spec).toEqual({
+        type: 'langgraph',
+        owner: 'group:default/test-owner',
+        system: 'my-project',
+        dependsOn: [
+          'component:test-ns/api-service',
+          'resource:test-ns/analytics-db',
+        ],
+      });
+      expect(
+        findEntities(entities, 'AgentType').map(e => e.metadata.namespace),
+      ).toEqual(['test-ns']);
+      expect(
+        findEntities(entities, 'ClusterAgentType').map(
+          e => e.metadata.namespace,
+        ),
+      ).toEqual(['openchoreo-cluster']);
     });
 
     it('produces all expected entity kinds', async () => {

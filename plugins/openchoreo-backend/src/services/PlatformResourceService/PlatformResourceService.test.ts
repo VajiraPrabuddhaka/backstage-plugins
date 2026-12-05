@@ -643,4 +643,109 @@ describe('PlatformResourceService', () => {
       ).rejects.toThrow();
     });
   });
+  describe('agent kinds', () => {
+    const agent = {
+      apiVersion: 'openchoreo.dev/v1alpha1',
+      kind: 'Agent',
+      metadata: { name: 'support-triage', namespace: 'default' },
+      spec: {
+        owner: { projectName: 'support-desk' },
+        agentType: { kind: 'AgentType', name: 'support-desk-agent' },
+      },
+    };
+
+    it('reads, updates and deletes an Agent through the agents routes', async () => {
+      mockGET.mockResolvedValueOnce(createOkResponse(agent));
+      mockPUT.mockResolvedValueOnce(createOkResponse(agent));
+      mockDELETE.mockResolvedValueOnce({
+        error: undefined,
+        response: { ok: true, status: 204 },
+      });
+      const service = createService();
+
+      const read = await service.getResourceDefinition(
+        'agents' as any,
+        'default',
+        'support-triage',
+        'token-123',
+      );
+      const updated = await service.updateResourceDefinition(
+        'agents' as any,
+        'default',
+        'support-triage',
+        agent,
+        'token-123',
+      );
+      const deleted = await service.deleteResourceDefinition(
+        'agents' as any,
+        'default',
+        'support-triage',
+        'token-123',
+      );
+
+      expect(read.data).toEqual(agent);
+      expect(updated.data?.kind).toBe('Agent');
+      expect(deleted.data?.kind).toBe('Agent');
+      const path = { namespaceName: 'default', agentName: 'support-triage' };
+      expect(mockGET).toHaveBeenCalledWith(
+        '/api/v1/namespaces/{namespaceName}/agents/{agentName}',
+        { params: { path } },
+      );
+      expect(mockPUT).toHaveBeenCalledWith(
+        '/api/v1/namespaces/{namespaceName}/agents/{agentName}',
+        { params: { path }, body: agent },
+      );
+      expect(mockDELETE).toHaveBeenCalledWith(
+        '/api/v1/namespaces/{namespaceName}/agents/{agentName}',
+        { params: { path } },
+      );
+    });
+
+    it('reads AgentTypes and ClusterAgentTypes', async () => {
+      mockGET.mockResolvedValue(
+        createOkResponse({ metadata: { name: 'support-desk-agent' } }),
+      );
+      const service = createService();
+
+      await service.getResourceDefinition(
+        'agenttypes' as any,
+        'default',
+        'support-desk-agent',
+      );
+      await service.getResourceDefinition(
+        'clusteragenttypes' as any,
+        '',
+        'support-desk-agent',
+      );
+
+      expect(mockGET.mock.calls.map(c => c[0])).toEqual([
+        '/api/v1/namespaces/{namespaceName}/agenttypes/{agentTypeName}',
+        '/api/v1/clusteragenttypes/{clusterAgentTypeName}',
+      ]);
+    });
+
+    it('refuses to update or delete the agent types the API only reads', async () => {
+      const service = createService();
+
+      await expect(
+        service.updateResourceDefinition(
+          'agenttypes' as any,
+          'default',
+          'support-desk-agent',
+          {},
+        ),
+      ).rejects.toThrow('AgentType definitions are read-only in the API');
+      await expect(
+        service.deleteResourceDefinition(
+          'clusteragenttypes' as any,
+          '',
+          'support-desk-agent',
+        ),
+      ).rejects.toThrow(
+        'ClusterAgentType definitions are read-only in the API',
+      );
+      expect(mockPUT).not.toHaveBeenCalled();
+      expect(mockDELETE).not.toHaveBeenCalled();
+    });
+  });
 });

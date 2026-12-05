@@ -238,6 +238,51 @@ describe('translateNewEndpointToEntities', () => {
       },
     ]);
   });
+
+  it('records the owning agent and its agent backend, keeping the project scope', () => {
+    const [endpoint] = translateNewEndpointToEntities(
+      {
+        metadata: { name: 'support-triage-a2a', namespace: 'default' },
+        spec: {
+          owner: { projectName: 'support-desk', agentName: 'support-triage' },
+          type: { kind: 'EndpointType', name: 'a2a-http' },
+          visibility: ['project'],
+          backendRefs: [
+            {
+              name: 'support-triage',
+              kind: 'Agent',
+              agent: { name: 'support-triage', endpoint: 'a2a' },
+              weight: 1,
+            },
+          ],
+        },
+      } as any,
+      'default',
+      {
+        providerName: 'openchoreo-provider',
+        defaultOwner: 'group:default/openchoreo',
+      } as any,
+    );
+
+    expect(
+      endpoint.metadata.annotations?.['openchoreo.io/endpoint-owner-agent'],
+    ).toBe('support-triage');
+    expect(
+      endpoint.metadata.annotations?.['openchoreo.io/endpoint-owner-component'],
+    ).toBeUndefined();
+    expect(endpoint.metadata.labels?.['openchoreo.io/endpoint-scope']).toBe(
+      'project',
+    );
+    expect(endpoint.spec?.backends).toEqual([
+      {
+        name: 'support-triage',
+        kind: 'Agent',
+        agent: 'support-triage',
+        endpoint: 'a2a',
+        weight: 1,
+      },
+    ]);
+  });
 });
 
 describe('endpoint type translation', () => {

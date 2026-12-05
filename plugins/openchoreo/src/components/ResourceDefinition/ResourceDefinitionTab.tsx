@@ -21,7 +21,7 @@ import {
 } from '@openchoreo/backstage-plugin-react';
 import { useResourceDefinition } from './useResourceDefinition';
 import { isForbiddenError, getErrorMessage } from '../../utils/errorUtils';
-import { isSupportedKind } from './utils';
+import { isReadOnlyKind, isSupportedKind } from './utils';
 
 // Navigator type for overriding push/replace methods
 interface Navigator {
@@ -310,7 +310,13 @@ export function ResourceDefinitionTab() {
           <NotificationBanner
             variant="info"
             showIcon
-            message="You have read-only access to this resource definition. Contact your administrator for edit permissions."
+            message={
+              isReadOnlyKind(entity.kind)
+                ? `The OpenChoreo API only reads ${getKindDisplayName(
+                    entity.kind,
+                  )} definitions, so this one can't be changed here.`
+                : 'You have read-only access to this resource definition. Contact your administrator for edit permissions.'
+            }
           />
         </Box>
       )}

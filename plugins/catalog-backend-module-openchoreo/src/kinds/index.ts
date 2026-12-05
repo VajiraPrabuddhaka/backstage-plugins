@@ -27,6 +27,9 @@ export type {
 } from './EndpointEntityV1alpha1';
 export type { EndpointTypeEntityV1alpha1 } from './EndpointTypeEntityV1alpha1';
 export type { ClusterEndpointTypeEntityV1alpha1 } from './ClusterEndpointTypeEntityV1alpha1';
+export type { AgentEntityV1alpha1 } from './AgentEntityV1alpha1';
+export type { AgentTypeEntityV1alpha1 } from './AgentTypeEntityV1alpha1';
+export type { ClusterAgentTypeEntityV1alpha1 } from './ClusterAgentTypeEntityV1alpha1';
 export type {
   ObservabilityAlertsNotificationChannelEntityV1alpha1,
   NotificationSecretKeyRef,

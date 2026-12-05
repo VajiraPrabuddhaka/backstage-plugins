@@ -24,6 +24,7 @@ import {
   extractWorkloadResourceDependencies,
   filterDependenciesWithSchema,
   findMainWorkload,
+  resolveAgentOwner,
   resolveComponentOwner,
   resolveProvidesAndConsumes,
   withoutMainReleaseLine,
@@ -55,6 +56,9 @@ import {
   translateNewEndpointToEntities,
   translateNewEndpointTypeToEntity,
   translateNewClusterEndpointTypeToEntity,
+  translateNewAgentToEntity,
+  translateNewAgentTypeToEntity,
+  translateNewClusterAgentTypeToEntity,
   endpointApiEntityName,
   translateNewTraitToEntity,
   translateNewWorkflowPlaneToEntity,
@@ -106,6 +110,9 @@ type NewEndpoint = OpenChoreoComponents['schemas']['Endpoint'];
 type NewEndpointType = OpenChoreoComponents['schemas']['EndpointType'];
 type NewClusterEndpointType =
   OpenChoreoComponents['schemas']['ClusterEndpointType'];
+type NewAgent = OpenChoreoComponents['schemas']['Agent'];
+type NewAgentType = OpenChoreoComponents['schemas']['AgentType'];
+type NewClusterAgentType = OpenChoreoComponents['schemas']['ClusterAgentType'];
 type NewTrait = OpenChoreoComponents['schemas']['Trait'];
 type NewWorkflow = OpenChoreoComponents['schemas']['Workflow'];
 type NewClusterComponentType =
@@ -630,6 +637,41 @@ export class EventDeltaApplier {
         params: { path: { cetName: name } },
       }) as any,
       'clusterendpointtype',
+      name,
+    );
+  }
+
+  private fetchAgent(client: OpenChoreoApiClient, ns: string, name: string) {
+    return this.fetchOne<NewAgent>(
+      client.GET('/api/v1/namespaces/{namespaceName}/agents/{agentName}', {
+        params: { path: { namespaceName: ns, agentName: name } },
+      }) as any,
+      'agent',
+      `${ns}/${name}`,
+    );
+  }
+
+  private fetchAgentType(
+    client: OpenChoreoApiClient,
+    ns: string,
+    name: string,
+  ) {
+    return this.fetchOne<NewAgentType>(
+      client.GET(
+        '/api/v1/namespaces/{namespaceName}/agenttypes/{agentTypeName}',
+        { params: { path: { namespaceName: ns, agentTypeName: name } } },
+      ) as any,
+      'agenttype',
+      `${ns}/${name}`,
+    );
+  }
+
+  private fetchClusterAgentType(client: OpenChoreoApiClient, name: string) {
+    return this.fetchOne<NewClusterAgentType>(
+      client.GET('/api/v1/clusteragenttypes/{clusterAgentTypeName}', {
+        params: { path: { clusterAgentTypeName: name } },
+      }) as any,
+      'clusteragenttype',
       name,
     );
   }
@@ -1778,6 +1820,65 @@ export class EventDeltaApplier {
     ]);
   }
 
+  /**
+   * Refresh an Agent. Its owner resolves like a Component's, so the project
+   * is fetched too; when that fetch fails the agent keeps its own owner
+   * annotation or the default owner rather than missing the update.
+   */
+  private async refreshAgent(ns: string, name: string): Promise<void> {
+    const client = await this.createApiClient();
+    const agent = await this.fetchAgent(client, ns, name);
+    if (!agent) {
+      await this.removeEntityRefs([this.buildEntityRef('agent', ns, name)]);
+      return;
+    }
+    const projectName = agent.spec?.owner?.projectName;
+    let project: NewProject | undefined;
+    if (projectName) {
+      try {
+        project = await this.fetchProject(client, ns, projectName);
+      } catch (err) {
+        this.logger.warn(
+          `Failed to fetch project ${ns}/${projectName} of agent ${name}; using the default owner: ${err}`,
+        );
+      }
+    }
+    await this.upsertEntities([
+      translateNewAgentToEntity(
+        agent,
+        ns,
+        this.translatorContext,
+        resolveAgentOwner(agent, project, this.defaultOwner),
+      ),
+    ]);
+  }
+
+  private async refreshAgentType(ns: string, name: string): Promise<void> {
+    const client = await this.createApiClient();
+    const at = await this.fetchAgentType(client, ns, name);
+    if (!at) {
+      await this.removeEntityRefs([this.buildEntityRef('agenttype', ns, name)]);
+      return;
+    }
+    await this.upsertEntities([
+      translateNewAgentTypeToEntity(at, ns, this.translatorContext),
+    ]);
+  }
+
+  private async refreshClusterAgentType(name: string): Promise<void> {
+    const client = await this.createApiClient();
+    const cat = await this.fetchClusterAgentType(client, name);
+    if (!cat) {
+      await this.removeEntityRefs([
+        this.buildEntityRef('clusteragenttype', 'openchoreo-cluster', name),
+      ]);
+      return;
+    }
+    await this.upsertEntities([
+      translateNewClusterAgentTypeToEntity(cat, this.translatorContext),
+    ]);
+  }
+
   private async refreshWorkflow(ns: string, name: string): Promise<void> {
     const client = await this.createApiClient();
     const wf = await this.fetchWorkflow(client, ns, name);
@@ -2059,6 +2160,12 @@ export class EventDeltaApplier {
       case 'endpointtype':
         await this.refreshEndpointType(ns, name);
         return;
+      case 'agent':
+        await this.refreshAgent(ns, name);
+        return;
+      case 'agenttype':
+        await this.refreshAgentType(ns, name);
+        return;
       case 'workflow':
         await this.refreshWorkflow(ns, name);
         return;
@@ -2070,6 +2177,9 @@ export class EventDeltaApplier {
         return;
       case 'clusterendpointtype':
         await this.refreshClusterEndpointType(name);
+        return;
+      case 'clusteragenttype':
+        await this.refreshClusterAgentType(name);
         return;
       case 'clusterprojecttype':
         await this.refreshClusterProjectType(name);
@@ -2136,9 +2246,21 @@ export class EventDeltaApplier {
       return;
     }
 
+    const owner = (
+      workload.spec as
+        | { owner?: { componentName?: string; agentName?: string } }
+        | undefined
+    )?.owner;
+    // An agent's build writes its Workload too. The Agent entity is built
+    // from the Agent alone, so there is nothing to refresh.
+    if (owner?.agentName) {
+      this.logger.debug(
+        `Workload ${ns}/${name} belongs to agent ${owner.agentName}; nothing to refresh`,
+      );
+      return;
+    }
     const componentName =
-      (workload.spec as { owner?: { componentName?: string } } | undefined)
-        ?.owner?.componentName ??
+      owner?.componentName ??
       workload.metadata?.labels?.['openchoreo.dev/component'];
     if (!componentName) {
       this.logger.warn(

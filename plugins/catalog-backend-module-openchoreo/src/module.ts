@@ -35,6 +35,9 @@ import {
   EndpointEntityProcessor,
   EndpointTypeEntityProcessor,
   ClusterEndpointTypeEntityProcessor,
+  AgentEntityProcessor,
+  AgentTypeEntityProcessor,
+  ClusterAgentTypeEntityProcessor,
   SystemEntityProcessor,
   ObservabilityAlertsNotificationChannelEntityProcessor,
 } from './processors';
@@ -195,6 +198,16 @@ export const catalogModuleOpenchoreo = createBackendModule({
 
         // Register the ClusterEndpointType entity processor
         catalog.addProcessor(new ClusterEndpointTypeEntityProcessor());
+
+        // Register the Agent entity processor (emits instanceOf to its
+        // (Cluster)AgentType and dependsOn what the agent calls)
+        catalog.addProcessor(new AgentEntityProcessor());
+
+        // Register the AgentType entity processor
+        catalog.addProcessor(new AgentTypeEntityProcessor());
+
+        // Register the ClusterAgentType entity processor
+        catalog.addProcessor(new ClusterAgentTypeEntityProcessor());
 
         // Register the System (Project) entity processor.
         // Emits the usesPipeline / pipelineUsedBy relation pair from the

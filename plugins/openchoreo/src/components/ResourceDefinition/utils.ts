@@ -20,6 +20,12 @@ export function mapKindToApiKind(backstageKind: string): PlatformResourceKind {
       return 'endpointtypes';
     case 'clusterendpointtype':
       return 'clusterendpointtypes';
+    case 'agent':
+      return 'agents';
+    case 'agenttype':
+      return 'agenttypes';
+    case 'clusteragenttype':
+      return 'clusteragenttypes';
     case 'componenttype':
       return 'componenttypes';
     case 'resourcetype':
@@ -86,6 +92,12 @@ export function mapKindToCrdKind(backstageKind: string): string {
       return 'EndpointType';
     case 'clusterendpointtype':
       return 'ClusterEndpointType';
+    case 'agent':
+      return 'Agent';
+    case 'agenttype':
+      return 'AgentType';
+    case 'clusteragenttype':
+      return 'ClusterAgentType';
     case 'componenttype':
       return 'ComponentType';
     case 'resourcetype':
@@ -140,6 +152,7 @@ export function isClusterScopedKind(kind: string): boolean {
     'clustercomponenttype',
     'clusterresourcetype',
     'clusterendpointtype',
+    'clusteragenttype',
     'clusterprojecttype',
     'clustertraittype',
     'clusterworkflow',
@@ -187,6 +200,9 @@ export function isSupportedKind(kind: string): boolean {
     'endpoint',
     'endpointtype',
     'clusterendpointtype',
+    'agent',
+    'agenttype',
+    'clusteragenttype',
     'componenttype',
     'resourcetype',
     'projecttype',
@@ -208,4 +224,18 @@ export function isSupportedKind(kind: string): boolean {
     'clusterobservabilityplane',
     'clusterworkflowplane',
   ].includes(kindLower);
+}
+
+/**
+ * Kinds the OpenChoreo API only reads: their definition can't be saved from
+ * the portal, and they can't be deleted from it.
+ */
+const READ_ONLY_KINDS = new Set(['agenttype', 'clusteragenttype']);
+
+/**
+ * Checks if an entity kind is read-only in the portal (the API has no update
+ * or delete for it).
+ */
+export function isReadOnlyKind(kind: string): boolean {
+  return READ_ONLY_KINDS.has(kind.toLowerCase());
 }

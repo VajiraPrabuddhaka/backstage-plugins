@@ -1521,6 +1521,7 @@ export const OPENCHOREO_MANAGED_ENTITY_KINDS = [
   'ReleaseLine',
   'Resource',
   'Endpoint',
+  'Agent',
   'System',
   'Domain',
   'Dataplane',
@@ -1533,10 +1534,12 @@ export const OPENCHOREO_MANAGED_ENTITY_KINDS = [
   'ComponentType',
   'ResourceType',
   'EndpointType',
+  'AgentType',
   'ProjectType',
   'ClusterComponentType',
   'ClusterResourceType',
   'ClusterEndpointType',
+  'ClusterAgentType',
   'ClusterProjectType',
   'TraitType',
   'ClusterTraitType',
@@ -1583,6 +1586,11 @@ export const CATALOG_KIND_TO_ACTION: Record<string, Record<string, string>> = {
     'catalog.entity.delete': 'endpoint:delete',
     'catalog.entity.refresh': 'endpoint:update',
   },
+  agent: {
+    'catalog.entity.read': 'agent:view',
+    'catalog.entity.delete': 'agent:delete',
+    'catalog.entity.refresh': 'agent:update',
+  },
   system: {
     'catalog.entity.read': 'project:view',
   },
@@ -1619,6 +1627,9 @@ export const CATALOG_KIND_TO_ACTION: Record<string, Record<string, string>> = {
   endpointtype: {
     'catalog.entity.read': 'endpointtype:view',
   },
+  agenttype: {
+    'catalog.entity.read': 'agenttype:view',
+  },
   projecttype: {
     'catalog.entity.read': 'projecttype:view',
   },
@@ -1630,6 +1641,9 @@ export const CATALOG_KIND_TO_ACTION: Record<string, Record<string, string>> = {
   },
   clusterendpointtype: {
     'catalog.entity.read': 'clusterendpointtype:view',
+  },
+  clusteragenttype: {
+    'catalog.entity.read': 'clusteragenttype:view',
   },
   clusterprojecttype: {
     'catalog.entity.read': 'clusterprojecttype:view',

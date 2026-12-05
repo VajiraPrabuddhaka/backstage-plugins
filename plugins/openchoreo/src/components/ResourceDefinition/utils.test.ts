@@ -2,6 +2,7 @@ import {
   mapKindToApiKind,
   mapKindToCrdKind,
   isClusterScopedKind,
+  isReadOnlyKind,
   isSupportedKind,
 } from './utils';
 
@@ -132,5 +133,34 @@ describe('ResourceDefinition utils — ObservabilityAlertsNotificationChannel wi
     expect(isSupportedKind('ObservabilityAlertsNotificationChannel')).toBe(
       true,
     );
+  });
+});
+
+describe('ResourceDefinition utils — Agent family wiring', () => {
+  it('maps the Backstage entity kinds to the API path kinds', () => {
+    expect(mapKindToApiKind('Agent')).toBe('agents');
+    expect(mapKindToApiKind('AgentType')).toBe('agenttypes');
+    expect(mapKindToApiKind('ClusterAgentType')).toBe('clusteragenttypes');
+  });
+
+  it('maps the Backstage entity kinds to the CRD kinds', () => {
+    expect(mapKindToCrdKind('agent')).toBe('Agent');
+    expect(mapKindToCrdKind('agenttype')).toBe('AgentType');
+    expect(mapKindToCrdKind('clusteragenttype')).toBe('ClusterAgentType');
+  });
+
+  it('marks only ClusterAgentType as cluster-scoped', () => {
+    expect(isClusterScopedKind('Agent')).toBe(false);
+    expect(isClusterScopedKind('AgentType')).toBe(false);
+    expect(isClusterScopedKind('ClusterAgentType')).toBe(true);
+  });
+
+  it('supports all three, and only the agent types are read-only', () => {
+    expect(isSupportedKind('Agent')).toBe(true);
+    expect(isSupportedKind('AgentType')).toBe(true);
+    expect(isSupportedKind('ClusterAgentType')).toBe(true);
+    expect(isReadOnlyKind('Agent')).toBe(false);
+    expect(isReadOnlyKind('AgentType')).toBe(true);
+    expect(isReadOnlyKind('ClusterAgentType')).toBe(true);
   });
 });

@@ -17,6 +17,7 @@ type NewProject = OpenChoreoComponents['schemas']['Project'];
 type NewComponent = OpenChoreoComponents['schemas']['Component'];
 type NewWorkload = OpenChoreoComponents['schemas']['Workload'];
 type NewReleaseLine = OpenChoreoComponents['schemas']['ReleaseLine'];
+type NewAgent = OpenChoreoComponents['schemas']['Agent'];
 
 // ────────────────────────────────────────────────────────────────────────
 // Release lines
@@ -82,6 +83,23 @@ export function resolveComponentOwner(
     if (projectOwn) return projectOwn;
   }
   return defaultOwner;
+}
+
+/**
+ * Resolves the owner for an Agent entity, as for a Component.
+ * Priority: agent annotation > project annotation > defaultOwner.
+ */
+export function resolveAgentOwner(
+  agent: NewAgent,
+  project: NewProject | undefined,
+  defaultOwner: string,
+): string {
+  const agentOwn = getAnnotation(
+    agent,
+    CHOREO_ANNOTATIONS.BACKSTAGE_OWNER,
+  )?.trim();
+  if (agentOwn) return agentOwn;
+  return project ? resolveProjectOwner(project, defaultOwner) : defaultOwner;
 }
 
 // ────────────────────────────────────────────────────────────────────────

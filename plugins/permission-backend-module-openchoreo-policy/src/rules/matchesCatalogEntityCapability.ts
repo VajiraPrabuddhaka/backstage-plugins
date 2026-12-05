@@ -101,7 +101,7 @@ function parseCapabilityPath(path: string): CatalogParsedPath | null {
  * - domain/namespace-scoped: namespace-level only (no project/component paths)
  * - system: project-level (no component paths), keyed by PROJECT_ID annotation
  * - resource: project-level (no component paths), keyed by PROJECT annotation.
- *   Used for Resource and Endpoint entities.
+ *   Used for Resource, Endpoint and Agent entities.
  *   Resources are siblings of Components under a Project — a deny on a sibling
  *   Component must not cascade to Resources, but a deny on the parent Project
  *   must.
@@ -124,6 +124,7 @@ const KIND_TO_ENTITY_LEVEL: Record<string, EntityLevel> = {
   releaseline: 'component',
   resource: 'resource',
   endpoint: 'resource',
+  agent: 'resource',
   dataplane: 'namespace-scoped',
   workflowplane: 'namespace-scoped',
   observabilityplane: 'namespace-scoped',
@@ -131,6 +132,7 @@ const KIND_TO_ENTITY_LEVEL: Record<string, EntityLevel> = {
   componenttype: 'namespace-scoped',
   resourcetype: 'namespace-scoped',
   endpointtype: 'namespace-scoped',
+  agenttype: 'namespace-scoped',
   projecttype: 'namespace-scoped',
   traittype: 'namespace-scoped',
   workflow: 'namespace-scoped',
@@ -142,6 +144,7 @@ const KIND_TO_ENTITY_LEVEL: Record<string, EntityLevel> = {
   clustercomponenttype: 'cluster-scoped',
   clusterresourcetype: 'cluster-scoped',
   clusterendpointtype: 'cluster-scoped',
+  clusteragenttype: 'cluster-scoped',
   clusterprojecttype: 'cluster-scoped',
   clustertraittype: 'cluster-scoped',
   clusterworkflow: 'cluster-scoped',
@@ -155,6 +158,7 @@ const CLUSTER_SCOPED_KINDS = new Set([
   'clustercomponenttype',
   'clusterresourcetype',
   'clusterendpointtype',
+  'clusteragenttype',
   'clusterprojecttype',
   'clustertraittype',
   'clusterworkflow',
@@ -316,7 +320,8 @@ function buildScopeFilter(
     } else if (
       kindLower === 'component' ||
       kindLower === 'resource' ||
-      kindLower === 'endpoint'
+      kindLower === 'endpoint' ||
+      kindLower === 'agent'
     ) {
       conditions.push({
         key: `metadata.annotations.${CHOREO_ANNOTATIONS.PROJECT}`,

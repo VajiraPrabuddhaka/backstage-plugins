@@ -42,6 +42,16 @@ export const CHOREO_ANNOTATIONS = {
   // The release line of that component owning the Endpoint (its
   // spec.owner.releaseLineName); absent when the component or project owns it.
   ENDPOINT_OWNER_RELEASE_LINE: 'openchoreo.io/endpoint-owner-release-line',
+  // The agent owning an Endpoint (its spec.owner.agentName); absent when a
+  // component or the project owns it.
+  ENDPOINT_OWNER_AGENT: 'openchoreo.io/endpoint-owner-agent',
+  // Agent entity (the OpenChoreo Agent CR) and the (Cluster)AgentType it names.
+  // Not to be confused with the AGENT_CONNECTED* keys below, which describe the
+  // cluster agent of a plane.
+  AGENT: 'openchoreo.io/agent',
+  AGENT_UID: 'openchoreo.io/agent-uid',
+  AGENT_TYPE: 'openchoreo.io/agent-type',
+  AGENT_TYPE_KIND: 'openchoreo.io/agent-type-kind',
   // Component Type Definition (CTD) annotations
   CTD_NAME: 'openchoreo.io/ctd-name',
   CTD_DISPLAY_NAME: 'openchoreo.io/ctd-display-name',

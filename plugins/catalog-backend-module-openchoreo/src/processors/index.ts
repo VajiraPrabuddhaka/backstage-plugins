@@ -23,5 +23,8 @@ export { ProjectTypeEntityProcessor } from './ProjectTypeEntityProcessor';
 export { EndpointEntityProcessor } from './EndpointEntityProcessor';
 export { EndpointTypeEntityProcessor } from './EndpointTypeEntityProcessor';
 export { ClusterEndpointTypeEntityProcessor } from './ClusterEndpointTypeEntityProcessor';
+export { AgentEntityProcessor } from './AgentEntityProcessor';
+export { AgentTypeEntityProcessor } from './AgentTypeEntityProcessor';
+export { ClusterAgentTypeEntityProcessor } from './ClusterAgentTypeEntityProcessor';
 export { SystemEntityProcessor } from './SystemEntityProcessor';
 export { ObservabilityAlertsNotificationChannelEntityProcessor } from './ObservabilityAlertsNotificationChannelEntityProcessor';

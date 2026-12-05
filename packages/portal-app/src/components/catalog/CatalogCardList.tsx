@@ -48,6 +48,7 @@ const kindPluralNames: Record<string, string> = {
   Group: 'Groups',
   Resource: 'Resources',
   Endpoint: 'Endpoints',
+  Agent: 'Agents',
   Location: 'Locations',
   Template: 'Templates',
   Dataplane: 'Dataplanes',
@@ -78,10 +79,17 @@ type GridTemplateKey =
   | 'gridTemplateSimple'
   | 'gridTemplateMinimal';
 
+/** Kinds listed with their project and type, as Components are. */
+const PROJECT_CONTENT_KINDS = new Set([
+  'component',
+  'agent',
+  'resource',
+  'endpoint',
+]);
+
 function getGridTemplate(selectedKind: string | undefined): GridTemplateKey {
   const kind = selectedKind?.toLowerCase();
-  if (kind === 'component' || kind === 'resource' || kind === 'endpoint')
-    return 'gridTemplateComponent';
+  if (kind && PROJECT_CONTENT_KINDS.has(kind)) return 'gridTemplateComponent';
   if (kind === 'api') return 'gridTemplateApi';
   if (
     kind === 'environment' ||
@@ -96,7 +104,7 @@ function getGridTemplate(selectedKind: string | undefined): GridTemplateKey {
 
 function getHeaderColumns(selectedKind: string | undefined): string[] {
   const kind = selectedKind?.toLowerCase();
-  if (kind === 'component' || kind === 'resource' || kind === 'endpoint')
+  if (kind && PROJECT_CONTENT_KINDS.has(kind))
     return [
       '',
       'Name',
@@ -392,16 +400,12 @@ export const CatalogCardList = ({ actionButton }: CatalogCardListProps) => {
             const showNamespace =
               selectedKind !== 'namespace' && selectedKind !== 'domain';
             const showProject =
-              selectedKind === 'component' ||
-              selectedKind === 'api' ||
-              selectedKind === 'resource' ||
-              selectedKind === 'endpoint';
+              (!!selectedKind && PROJECT_CONTENT_KINDS.has(selectedKind)) ||
+              selectedKind === 'api';
             const showComponent = selectedKind === 'api';
             const showType =
-              selectedKind === 'component' ||
+              (!!selectedKind && PROJECT_CONTENT_KINDS.has(selectedKind)) ||
               selectedKind === 'api' ||
-              selectedKind === 'resource' ||
-              selectedKind === 'endpoint' ||
               selectedKind === 'environment' ||
               selectedKind === 'workflow' ||
               selectedKind === 'clusterworkflow';

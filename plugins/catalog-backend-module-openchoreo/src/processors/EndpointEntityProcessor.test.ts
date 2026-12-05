@@ -126,6 +126,36 @@ describe('EndpointEntityProcessor', () => {
     expect(relationsOfType(emit, RELATION_ROUTED_BY)).toHaveLength(2);
   });
 
+  it('routes to an agent backend', async () => {
+    const emit = jest.fn();
+    await processor.postProcessEntity(
+      endpointEntity({
+        backends: [
+          {
+            name: 'support-triage',
+            kind: 'Agent',
+            agent: 'support-triage',
+            endpoint: 'a2a',
+          },
+        ],
+      }),
+      location,
+      emit,
+    );
+
+    const agentRef = {
+      kind: 'agent',
+      namespace: 'acme',
+      name: 'support-triage',
+    };
+    expect(relationsOfType(emit, RELATION_ROUTES_TO)).toEqual([
+      { source: self, target: agentRef, type: RELATION_ROUTES_TO },
+    ]);
+    expect(relationsOfType(emit, RELATION_ROUTED_BY)).toEqual([
+      { source: agentRef, target: self, type: RELATION_ROUTED_BY },
+    ]);
+  });
+
   it('emits providesApi only when the Endpoint has an API entity', async () => {
     const without = jest.fn();
     await processor.postProcessEntity(endpointEntity(), location, without);

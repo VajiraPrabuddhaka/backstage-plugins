@@ -11,6 +11,7 @@ import CategoryIcon from '@material-ui/icons/Category';
 import LayersIcon from '@material-ui/icons/Layers';
 import StorageIcon from '@material-ui/icons/Storage';
 import RouterIcon from '@material-ui/icons/Router';
+import AndroidIcon from '@material-ui/icons/Android';
 import ExtensionIcon from '@material-ui/icons/Extension';
 import PlayCircleOutlineIcon from '@material-ui/icons/PlayCircleOutline';
 import SettingsApplicationsIcon from '@material-ui/icons/SettingsApplications';
@@ -36,11 +37,14 @@ export const KIND_ICONS: Record<string, IconComponent> = {
   clusterresourcetype: LayersIcon,
   endpointtype: LayersIcon,
   clusterendpointtype: LayersIcon,
+  agenttype: CategoryIcon,
+  clusteragenttype: CategoryIcon,
   projecttype: CategoryIcon,
   clusterprojecttype: CategoryIcon,
   resource: StorageIcon,
   releaseline: CallSplitIcon,
   endpoint: RouterIcon,
+  agent: AndroidIcon,
   traittype: ExtensionIcon,
   clustertraittype: ExtensionIcon,
   workflow: PlayCircleOutlineIcon,

@@ -9,11 +9,13 @@ import { Entity } from '@backstage/catalog-model';
 export type EndpointBackendV1alpha1 = {
   /** Identifies this backend within the Endpoint. */
   name: string;
-  /** Kind of backend. Only `Component` exists today. */
+  /** Kind of backend: `Component` or `Agent`. */
   kind: string;
   /** Backend component name, for `Component` backends. */
   component?: string;
-  /** Workload endpoint name on the backend component. */
+  /** Backend agent name, for `Agent` backends. */
+  agent?: string;
+  /** Workload endpoint name on the backend component or agent. */
   endpoint?: string;
   /** The backend component's release line; absent for its main line. */
   releaseLine?: string;
@@ -23,8 +25,8 @@ export type EndpointBackendV1alpha1 = {
 
 /**
  * Backstage catalog Endpoint kind Entity. Represents an OpenChoreo Endpoint:
- * a project-scoped route to one or more component workload endpoints,
- * rendered through an (Cluster)EndpointType template.
+ * a project-scoped route to one or more component or agent workload
+ * endpoints, rendered through an (Cluster)EndpointType template.
  *
  * @public
  */

@@ -28,6 +28,8 @@ const PLATFORM_KINDS = new Set([
   'clusterresourcetype',
   'endpointtype',
   'clusterendpointtype',
+  'agenttype',
+  'clusteragenttype',
   'traittype',
   'clustertraittype',
   'workflow',

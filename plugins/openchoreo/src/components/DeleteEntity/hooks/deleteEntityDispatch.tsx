@@ -7,6 +7,7 @@ import {
   CLUSTER_SCOPED_RESOURCE_KINDS,
 } from '../../../api/OpenChoreoClientApi';
 import {
+  isReadOnlyKind,
   isSupportedKind,
   mapKindToApiKind,
 } from '../../ResourceDefinition/utils';
@@ -18,6 +19,9 @@ const KIND_DISPLAY_NAMES: Record<string, string> = {
   endpoint: 'Endpoint',
   endpointtype: 'Endpoint Type',
   clusterendpointtype: 'Cluster Endpoint Type',
+  agent: 'Agent',
+  agenttype: 'Agent Type',
+  clusteragenttype: 'Cluster Agent Type',
   system: 'Project',
   domain: 'Namespace',
   environment: 'Environment',
@@ -51,7 +55,8 @@ export function getEntityDisplayType(kind: string): string {
 /**
  * Whether the client can delete entities of this kind at all (the OC API has
  * a delete path for it). Kinds like `api`, `user`, `group`, `template` and
- * `location` are catalog-only projections and are not deletable.
+ * `location` are catalog-only projections and are not deletable, and the API
+ * only reads (Cluster)AgentTypes.
  */
 export function isDeletableEntityKind(kind: string): boolean {
   const kindLower = kind.toLowerCase();
@@ -60,7 +65,7 @@ export function isDeletableEntityKind(kind: string): boolean {
     kindLower === 'releaseline' ||
     kindLower === 'system' ||
     kindLower === 'domain' ||
-    isSupportedKind(kindLower)
+    (isSupportedKind(kindLower) && !isReadOnlyKind(kindLower))
   );
 }
 

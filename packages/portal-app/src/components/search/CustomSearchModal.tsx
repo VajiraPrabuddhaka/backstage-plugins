@@ -25,6 +25,7 @@ import CategoryOutlinedIcon from '@material-ui/icons/CategoryOutlined';
 import LayersOutlinedIcon from '@material-ui/icons/LayersOutlined';
 import StorageOutlinedIcon from '@material-ui/icons/StorageOutlined';
 import RouterOutlinedIcon from '@material-ui/icons/RouterOutlined';
+import AndroidOutlinedIcon from '@material-ui/icons/AndroidOutlined';
 import SettingsApplicationsOutlinedIcon from '@material-ui/icons/SettingsApplicationsOutlined';
 import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
 import ApartmentOutlinedIcon from '@material-ui/icons/ApartmentOutlined';
@@ -57,6 +58,9 @@ const TEMPLATE_TYPE_ICONS: Record<string, React.ReactElement> = {
   EndpointType: <LayersOutlinedIcon />,
   ClusterEndpointType: <LayersOutlinedIcon />,
   Endpoint: <RouterOutlinedIcon />,
+  AgentType: <CategoryOutlinedIcon />,
+  ClusterAgentType: <CategoryOutlinedIcon />,
+  Agent: <AndroidOutlinedIcon />,
   ComponentWorkflow: <SettingsApplicationsOutlinedIcon />,
   Namespace: <ApartmentOutlinedIcon />,
   DeploymentPipeline: <AccountTreeOutlinedIcon />,

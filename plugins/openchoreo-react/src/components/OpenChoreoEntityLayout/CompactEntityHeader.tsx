@@ -398,13 +398,14 @@ export function CompactEntityHeader(props: CompactEntityHeaderProps) {
   // Expected number of parent breadcrumb levels for the URL kind, used to size
   // the skeleton trail while loading so it matches the real trail's shape:
   // A ReleaseLine sits under Namespace > Project > Component (3),
-  // Component/Resource/Endpoint/API under Namespace > Project (2), Project under
+  // Component/Agent/Resource/Endpoint/API under Namespace > Project (2), Project under
   // Namespace (1), Namespace and standalone platform resources have none (0).
   const loadingAncestorCount = (() => {
     switch (kind.toLowerCase()) {
       case 'releaseline':
         return 3;
       case 'component':
+      case 'agent':
       case 'resource':
       case 'endpoint':
       case 'api':

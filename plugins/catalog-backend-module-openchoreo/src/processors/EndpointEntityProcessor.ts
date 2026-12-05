@@ -27,7 +27,7 @@ import { EndpointEntityV1alpha1 } from '../kinds/EndpointEntityV1alpha1';
  * Processor for Endpoint entities. Endpoint is a custom kind, so the
  * relations the built-in processor emits for Components (owner, system,
  * providesApis) are emitted here, alongside instanceOf to the
- * (Cluster)EndpointType and routesTo each backend Component.
+ * (Cluster)EndpointType and routesTo each backend Component or Agent.
  */
 export class EndpointEntityProcessor implements CatalogProcessor {
   getProcessorName(): string {
@@ -109,19 +109,28 @@ export class EndpointEntityProcessor implements CatalogProcessor {
       );
     }
 
-    // Several backends may name the same component (e.g. two of its
-    // workload endpoints); one relation per component is enough.
-    const components = new Set(
-      (entity.spec.backends ?? [])
-        .map(b => b.component)
-        .filter((c): c is string => !!c),
-    );
-    for (const component of components) {
-      emitPair(
-        { kind: 'component', namespace, name: component },
-        RELATION_ROUTES_TO,
-        RELATION_ROUTED_BY,
-      );
+    // Several backends may name the same component or agent (e.g. two of
+    // its workload endpoints); one relation per target is enough.
+    const backends = entity.spec.backends ?? [];
+    const targets = new Map<string, CompoundEntityRef>();
+    for (const backend of backends) {
+      if (backend.component) {
+        targets.set(`component:${backend.component}`, {
+          kind: 'component',
+          namespace,
+          name: backend.component,
+        });
+      }
+      if (backend.agent) {
+        targets.set(`agent:${backend.agent}`, {
+          kind: 'agent',
+          namespace,
+          name: backend.agent,
+        });
+      }
+    }
+    for (const target of targets.values()) {
+      emitPair(target, RELATION_ROUTES_TO, RELATION_ROUTED_BY);
     }
 
     if (entity.spec.providesApi) {

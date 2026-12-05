@@ -34,6 +34,8 @@ export interface EndpointBackend {
   name: string;
   kind?: string;
   component?: string;
+  /** The backend agent, for an `Agent` backend. */
+  agent?: string;
   endpoint?: string;
   /** The backend component's release line; absent for its main line. */
   releaseLine?: string;
@@ -77,12 +79,12 @@ export const EndpointBackendList = ({
         <Box key={backend.name} className={classes.backend}>
           <Box className={classes.backendHeader}>
             <Typography variant="body2" component="div">
-              {backend.component ? (
+              {backend.component || backend.agent ? (
                 <EntityRefLink
                   entityRef={{
-                    kind: 'component',
+                    kind: backend.component ? 'component' : 'agent',
                     namespace,
-                    name: backend.component,
+                    name: (backend.component ?? backend.agent)!,
                   }}
                 />
               ) : (

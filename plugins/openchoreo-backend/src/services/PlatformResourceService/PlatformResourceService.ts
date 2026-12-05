@@ -1,4 +1,5 @@
 import { LoggerService } from '@backstage/backend-plugin-api';
+import { InputError } from '@backstage/errors';
 import {
   createOpenChoreoApiClient,
   assertApiResponse,
@@ -34,6 +35,8 @@ type ResourceKind =
   | 'resources'
   | 'endpoints'
   | 'endpointtypes'
+  | 'agents'
+  | 'agenttypes'
   | 'traits'
   | 'workflows'
   | 'component-workflows'
@@ -47,6 +50,7 @@ type ResourceKind =
   | 'clustercomponenttypes'
   | 'clusterresourcetypes'
   | 'clusterendpointtypes'
+  | 'clusteragenttypes'
   | 'clusterprojecttypes'
   | 'clustertraits'
   | 'clusterdataplanes'
@@ -64,6 +68,8 @@ const RESOURCE_KIND_TO_CRD_KIND: Record<ResourceKind, string> = {
   resources: 'Resource',
   endpoints: 'Endpoint',
   endpointtypes: 'EndpointType',
+  agents: 'Agent',
+  agenttypes: 'AgentType',
   traits: 'Trait',
   workflows: 'Workflow',
   'component-workflows': 'ComponentWorkflow',
@@ -78,6 +84,7 @@ const RESOURCE_KIND_TO_CRD_KIND: Record<ResourceKind, string> = {
   clustercomponenttypes: 'ClusterComponentType',
   clusterresourcetypes: 'ClusterResourceType',
   clusterendpointtypes: 'ClusterEndpointType',
+  clusteragenttypes: 'ClusterAgentType',
   clusterprojecttypes: 'ClusterProjectType',
   clustertraits: 'ClusterTrait',
   clusterworkflows: 'ClusterWorkflow',
@@ -96,6 +103,8 @@ const NEW_API_KINDS: ReadonlySet<ResourceKind> = new Set([
   'resources',
   'endpoints',
   'endpointtypes',
+  'agents',
+  'agenttypes',
   'traits',
   'environments',
   'observabilityalertsnotificationchannels',
@@ -108,12 +117,20 @@ const NEW_API_KINDS: ReadonlySet<ResourceKind> = new Set([
   'clustercomponenttypes',
   'clusterresourcetypes',
   'clusterendpointtypes',
+  'clusteragenttypes',
   'clusterprojecttypes',
   'clustertraits',
   'clusterworkflows',
   'clusterdataplanes',
   'clusterobservabilityplanes',
   'clusterworkflowplanes',
+]);
+
+// Kinds the OpenChoreo API only reads (list and get), so their definitions
+// can't be updated or deleted through it.
+const READ_ONLY_KINDS: ReadonlySet<ResourceKind> = new Set([
+  'agenttypes',
+  'clusteragenttypes',
 ]);
 
 // TODO: Migrate to new API when individual CRUD endpoints are available
@@ -192,6 +209,11 @@ export class PlatformResourceService {
     resource: Record<string, unknown>,
     token?: string,
   ): Promise<ResourceCRUDResponse> {
+    if (READ_ONLY_KINDS.has(kind)) {
+      throw new InputError(
+        `${this.getCrdKind(kind)} definitions are read-only in the API`,
+      );
+    }
     if (this.kindHasNewApi(kind)) {
       return this.updateResourceDefinitionNew(
         kind,
@@ -221,6 +243,11 @@ export class PlatformResourceService {
   ): Promise<ResourceCRUDResponse> {
     if (kind === 'components') {
       throw new Error('Delete is not supported for components');
+    }
+    if (READ_ONLY_KINDS.has(kind)) {
+      throw new InputError(
+        `${this.getCrdKind(kind)} definitions are read-only in the API`,
+      );
     }
     if (this.kindHasNewApi(kind)) {
       return this.deleteResourceDefinitionNew(
@@ -485,6 +512,38 @@ export class PlatformResourceService {
           resource = data as Record<string, unknown>;
           break;
         }
+        case 'agents': {
+          const { data, error, response } = await client.GET(
+            '/api/v1/namespaces/{namespaceName}/agents/{agentName}',
+            {
+              params: {
+                path: { namespaceName, agentName: resourceName },
+              },
+            },
+          );
+          assertApiResponse(
+            { data, error, response },
+            `fetch ${crdKind} definition`,
+          );
+          resource = data as Record<string, unknown>;
+          break;
+        }
+        case 'agenttypes': {
+          const { data, error, response } = await client.GET(
+            '/api/v1/namespaces/{namespaceName}/agenttypes/{agentTypeName}',
+            {
+              params: {
+                path: { namespaceName, agentTypeName: resourceName },
+              },
+            },
+          );
+          assertApiResponse(
+            { data, error, response },
+            `fetch ${crdKind} definition`,
+          );
+          resource = data as Record<string, unknown>;
+          break;
+        }
         case 'workflows': {
           const { data, error, response } = await client.GET(
             '/api/v1/namespaces/{namespaceName}/workflows/{workflowName}',
@@ -571,6 +630,22 @@ export class PlatformResourceService {
             {
               params: {
                 path: { cetName: resourceName },
+              },
+            },
+          );
+          assertApiResponse(
+            { data, error, response },
+            `fetch ${crdKind} definition`,
+          );
+          resource = data as Record<string, unknown>;
+          break;
+        }
+        case 'clusteragenttypes': {
+          const { data, error, response } = await client.GET(
+            '/api/v1/clusteragenttypes/{clusterAgentTypeName}',
+            {
+              params: {
+                path: { clusterAgentTypeName: resourceName },
               },
             },
           );
@@ -930,6 +1005,22 @@ export class PlatformResourceService {
             {
               params: {
                 path: { namespaceName, etName: resourceName },
+              },
+              body,
+            },
+          );
+          assertApiResponse(
+            { data: undefined, error, response },
+            `update ${crdKind} definition`,
+          );
+          break;
+        }
+        case 'agents': {
+          const { error, response } = await client.PUT(
+            '/api/v1/namespaces/{namespaceName}/agents/{agentName}',
+            {
+              params: {
+                path: { namespaceName, agentName: resourceName },
               },
               body,
             },
@@ -1344,6 +1435,21 @@ export class PlatformResourceService {
             {
               params: {
                 path: { namespaceName, etName: resourceName },
+              },
+            },
+          );
+          assertApiResponse(
+            { data: undefined, error, response },
+            `delete ${crdKind} definition`,
+          );
+          break;
+        }
+        case 'agents': {
+          const { error, response } = await client.DELETE(
+            '/api/v1/namespaces/{namespaceName}/agents/{agentName}',
+            {
+              params: {
+                path: { namespaceName, agentName: resourceName },
               },
             },
           );

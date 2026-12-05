@@ -43,10 +43,11 @@ export const APPLICATION_VIEW: GraphViewDefinition = {
   id: 'developer',
   label: 'Developer Resources',
   description:
-    'Projects, Components, Resources, Endpoints, Deployment Pipelines, and Environments',
+    'Projects, Components, Agents, Resources, Endpoints, Deployment Pipelines, and Environments',
   kinds: [
     'system',
     'component',
+    'agent',
     'resource',
     'endpoint',
     'deploymentpipeline',
@@ -186,6 +187,7 @@ export const ALL_FILTERABLE_KINDS: {
 }[] = [
   { id: 'system', label: 'Project' },
   { id: 'component', label: 'Component' },
+  { id: 'agent', label: 'Agent' },
   { id: 'resource', label: 'Resource' },
   { id: 'endpoint', label: 'Endpoint' },
   { id: 'deploymentpipeline', label: 'Pipeline' },

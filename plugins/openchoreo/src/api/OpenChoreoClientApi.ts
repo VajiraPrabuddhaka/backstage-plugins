@@ -626,6 +626,8 @@ export type PlatformResourceKind =
   | 'resources'
   | 'endpoints'
   | 'endpointtypes'
+  | 'agents'
+  | 'agenttypes'
   | 'traits'
   | 'workflows'
   | 'component-workflows'
@@ -639,6 +641,7 @@ export type PlatformResourceKind =
   | 'clustercomponenttypes'
   | 'clusterresourcetypes'
   | 'clusterendpointtypes'
+  | 'clusteragenttypes'
   | 'clusterprojecttypes'
   | 'clustertraits'
   | 'clusterworkflows'
@@ -653,6 +656,7 @@ export const CLUSTER_SCOPED_RESOURCE_KINDS: ReadonlySet<PlatformResourceKind> =
     'clustercomponenttypes',
     'clusterresourcetypes',
     'clusterendpointtypes',
+    'clusteragenttypes',
     'clusterprojecttypes',
     'clustertraits',
     'clusterworkflows',
