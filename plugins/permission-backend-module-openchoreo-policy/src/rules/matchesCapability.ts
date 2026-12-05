@@ -18,6 +18,7 @@ export const NAMESPACE_SCOPED_KINDS = new Set([
   'componenttype',
   'resourcetype',
   'endpointtype',
+  'agenttype',
   'traittype',
   'workflow',
   'componentworkflow',

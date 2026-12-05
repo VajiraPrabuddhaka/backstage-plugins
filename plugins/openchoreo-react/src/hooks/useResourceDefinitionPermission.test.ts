@@ -8,6 +8,8 @@ import {
   openchoreoClusterProjectTypeDeletePermission,
   openchoreoNotificationChannelUpdatePermission,
   openchoreoNotificationChannelDeletePermission,
+  openchoreoAgentUpdatePermission,
+  openchoreoAgentDeletePermission,
 } from '@openchoreo/backstage-plugin-common';
 import { useResourceDefinitionPermission } from './useResourceDefinitionPermission';
 
@@ -150,6 +152,34 @@ describe('useResourceDefinitionPermission', () => {
       .map(input => input.permission);
     expect(calls).toContain(openchoreoResourceUpdatePermission);
     expect(calls).toContain(openchoreoResourceDeletePermission);
+  });
+
+  it('wires Agent to resource-scoped update + delete permissions', () => {
+    mockUseEntity.mockReturnValue(makeEntity('Agent'));
+    mockUsePermission.mockReturnValue({ allowed: true, loading: false });
+    const { result } = renderHook(() => useResourceDefinitionPermission());
+
+    expect(result.current.canUpdate).toBe(true);
+    expect(result.current.canDelete).toBe(true);
+
+    const inputs = mockUsePermission.mock.calls.map(c => c[0]).filter(Boolean);
+    const perms = inputs.map(i => i.permission);
+    expect(perms).toContain(openchoreoAgentUpdatePermission);
+    expect(perms).toContain(openchoreoAgentDeletePermission);
+    for (const input of inputs) {
+      expect(input).toHaveProperty('resourceRef');
+    }
+  });
+
+  it('keeps AgentTypes read-only, as the API only reads them', () => {
+    for (const kind of ['AgentType', 'ClusterAgentType']) {
+      mockUseEntity.mockReturnValue(makeEntity(kind));
+      mockUsePermission.mockReturnValue({ allowed: true, loading: false });
+      const { result } = renderHook(() => useResourceDefinitionPermission());
+
+      expect(result.current.canUpdate).toBe(false);
+      expect(result.current.canDelete).toBe(false);
+    }
   });
 
   it('wires ProjectType to resource-scoped update + delete permissions', () => {

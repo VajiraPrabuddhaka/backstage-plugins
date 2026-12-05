@@ -9,6 +9,11 @@ import {
   openchoreoNotificationChannelReadPermission,
   openchoreoNotificationChannelUpdatePermission,
   openchoreoNotificationChannelDeletePermission,
+  openchoreoAgentUpdatePermission,
+  openchoreoAgentDeletePermission,
+  openchoreoAgentReleaseBindingCreatePermission,
+  openchoreoAgentReleaseBindingUpdatePermission,
+  openchoreoAgentReleaseBindingDeletePermission,
   openchoreoPermissions,
   OPENCHOREO_PERMISSION_TO_ACTION,
   OPENCHOREO_MANAGED_ENTITY_KINDS,
@@ -161,6 +166,63 @@ describe('ReleaseLine catalog permissions', () => {
       'catalog.entity.read': 'component:view',
       'catalog.entity.delete': 'component:update',
       'catalog.entity.refresh': 'component:update',
+    });
+  });
+});
+
+describe('Agent permissions', () => {
+  const agentPermissions = [
+    openchoreoAgentUpdatePermission,
+    openchoreoAgentDeletePermission,
+    openchoreoAgentReleaseBindingCreatePermission,
+    openchoreoAgentReleaseBindingUpdatePermission,
+    openchoreoAgentReleaseBindingDeletePermission,
+  ];
+
+  it('defines resource-scoped agent and agent binding permissions', () => {
+    expect(agentPermissions.map(p => [p.name, p.attributes.action])).toEqual([
+      ['openchoreo.agent.update', 'update'],
+      ['openchoreo.agent.delete', 'delete'],
+      ['openchoreo.agentreleasebinding.create', 'create'],
+      ['openchoreo.agentreleasebinding.update', 'update'],
+      ['openchoreo.agentreleasebinding.delete', 'delete'],
+    ]);
+    for (const permission of agentPermissions) {
+      expect(permission).toHaveProperty(
+        'resourceType',
+        'openchoreo-namespaced-resource',
+      );
+    }
+  });
+
+  it('registers them and maps each to its OpenChoreo action', () => {
+    const names = openchoreoPermissions.map(p => p.name);
+    for (const permission of agentPermissions) {
+      expect(names).toContain(permission.name);
+    }
+    expect(OPENCHOREO_PERMISSION_TO_ACTION).toMatchObject({
+      'openchoreo.agent.update': 'agent:update',
+      'openchoreo.agent.delete': 'agent:delete',
+      'openchoreo.agentreleasebinding.create': 'agentreleasebinding:create',
+      'openchoreo.agentreleasebinding.update': 'agentreleasebinding:update',
+      'openchoreo.agentreleasebinding.delete': 'agentreleasebinding:delete',
+    });
+  });
+
+  it('lists the agent kinds as managed and bridges their catalog permissions', () => {
+    expect(OPENCHOREO_MANAGED_ENTITY_KINDS).toEqual(
+      expect.arrayContaining(['Agent', 'AgentType', 'ClusterAgentType']),
+    );
+    expect(CATALOG_KIND_TO_ACTION.agent).toEqual({
+      'catalog.entity.read': 'agent:view',
+      'catalog.entity.delete': 'agent:delete',
+      'catalog.entity.refresh': 'agent:update',
+    });
+    expect(CATALOG_KIND_TO_ACTION.agenttype).toEqual({
+      'catalog.entity.read': 'agenttype:view',
+    });
+    expect(CATALOG_KIND_TO_ACTION.clusteragenttype).toEqual({
+      'catalog.entity.read': 'clusteragenttype:view',
     });
   });
 });

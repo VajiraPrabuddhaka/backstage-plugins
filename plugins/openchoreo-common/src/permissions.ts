@@ -442,6 +442,26 @@ export const openchoreoEndpointTypeDeletePermission = createPermission({
 });
 
 /**
+ * Permission to update an agent (its definition: system prompt, models, tools,
+ * workspace and so on). Resource-based: requires the specific entity context.
+ */
+export const openchoreoAgentUpdatePermission = createPermission({
+  name: 'openchoreo.agent.update',
+  attributes: { action: 'update' },
+  resourceType: OPENCHOREO_RESOURCE_TYPE_NAMESPACED_RESOURCE,
+});
+
+/**
+ * Permission to delete an agent.
+ * Resource-based: requires the specific entity context.
+ */
+export const openchoreoAgentDeletePermission = createPermission({
+  name: 'openchoreo.agent.delete',
+  attributes: { action: 'delete' },
+  resourceType: OPENCHOREO_RESOURCE_TYPE_NAMESPACED_RESOURCE,
+});
+
+/**
  * Permission to update a trait.
  * Resource-based: requires the specific entity context.
  */
@@ -917,6 +937,38 @@ export const openchoreoEndpointReleaseBindingDeletePermission =
   });
 
 /**
+ * Permission to update an AgentReleaseBinding: move it to another
+ * AgentRelease (promote or roll back), or save per-environment settings.
+ * Resource-scoped on the Agent entity, and independent of the component,
+ * resource and endpoint binding permissions.
+ */
+export const openchoreoAgentReleaseBindingUpdatePermission = createPermission({
+  name: 'openchoreo.agentreleasebinding.update',
+  attributes: { action: 'update' },
+  resourceType: OPENCHOREO_RESOURCE_TYPE_NAMESPACED_RESOURCE,
+});
+
+/**
+ * Permission to create an AgentReleaseBinding (deploy an agent to an
+ * environment for the first time). Resource-scoped on the Agent entity.
+ */
+export const openchoreoAgentReleaseBindingCreatePermission = createPermission({
+  name: 'openchoreo.agentreleasebinding.create',
+  attributes: { action: 'create' },
+  resourceType: OPENCHOREO_RESOURCE_TYPE_NAMESPACED_RESOURCE,
+});
+
+/**
+ * Permission to delete an AgentReleaseBinding (undeploy an agent from an
+ * environment). Resource-scoped on the Agent entity.
+ */
+export const openchoreoAgentReleaseBindingDeletePermission = createPermission({
+  name: 'openchoreo.agentreleasebinding.delete',
+  attributes: { action: 'delete' },
+  resourceType: OPENCHOREO_RESOURCE_TYPE_NAMESPACED_RESOURCE,
+});
+
+/**
  * Resource-scoped variant of the release-binding view permission. Used by
  * per-env hooks so ABAC `resource.environment` constraints on
  * `releasebinding:view` can hide the body of individual env cards even
@@ -1256,6 +1308,9 @@ export const openchoreoPermissions = [
   openchoreoEndpointReleaseBindingUpdatePermission,
   openchoreoEndpointReleaseBindingCreatePermission,
   openchoreoEndpointReleaseBindingDeletePermission,
+  openchoreoAgentReleaseBindingUpdatePermission,
+  openchoreoAgentReleaseBindingCreatePermission,
+  openchoreoAgentReleaseBindingDeletePermission,
   openchoreoRoleViewPermission,
   openchoreoRoleCreatePermission,
   openchoreoRoleUpdatePermission,
@@ -1313,6 +1368,8 @@ export const openchoreoPermissions = [
   openchoreoEndpointDeletePermission,
   openchoreoEndpointTypeUpdatePermission,
   openchoreoEndpointTypeDeletePermission,
+  openchoreoAgentUpdatePermission,
+  openchoreoAgentDeletePermission,
   openchoreoTraitUpdatePermission,
   openchoreoTraitDeletePermission,
   openchoreoWorkflowUpdatePermission,
@@ -1394,6 +1451,9 @@ export const OPENCHOREO_PERMISSION_TO_ACTION: Record<string, string> = {
   'openchoreo.endpointreleasebinding.update': 'endpointreleasebinding:update',
   'openchoreo.endpointreleasebinding.create': 'endpointreleasebinding:create',
   'openchoreo.endpointreleasebinding.delete': 'endpointreleasebinding:delete',
+  'openchoreo.agentreleasebinding.update': 'agentreleasebinding:update',
+  'openchoreo.agentreleasebinding.create': 'agentreleasebinding:create',
+  'openchoreo.agentreleasebinding.delete': 'agentreleasebinding:delete',
   'openchoreo.role.view': 'authzrole:view',
   'openchoreo.role.create': 'authzrole:create',
   'openchoreo.role.update': 'authzrole:update',
@@ -1449,6 +1509,8 @@ export const OPENCHOREO_PERMISSION_TO_ACTION: Record<string, string> = {
   'openchoreo.endpoint.delete': 'endpoint:delete',
   'openchoreo.endpointtype.update': 'endpointtype:update',
   'openchoreo.endpointtype.delete': 'endpointtype:delete',
+  'openchoreo.agent.update': 'agent:update',
+  'openchoreo.agent.delete': 'agent:delete',
   'openchoreo.resource.delete': 'resource:delete',
   'openchoreo.trait.update': 'trait:update',
   'openchoreo.trait.delete': 'trait:delete',

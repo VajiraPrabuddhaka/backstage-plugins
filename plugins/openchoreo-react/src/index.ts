@@ -528,6 +528,22 @@ export {
   type UseEndpointPromoteToEnvPermissionResult,
 } from './hooks/useEndpointPromoteToEnvPermission';
 export {
+  useAgentReleaseBindingCreatePermission,
+  type UseAgentReleaseBindingCreatePermissionResult,
+} from './hooks/useAgentReleaseBindingCreatePermission';
+export {
+  useAgentReleaseBindingUpdatePermission,
+  type UseAgentReleaseBindingUpdatePermissionResult,
+} from './hooks/useAgentReleaseBindingUpdatePermission';
+export {
+  useAgentReleaseBindingDeletePermission,
+  type UseAgentReleaseBindingDeletePermissionResult,
+} from './hooks/useAgentReleaseBindingDeletePermission';
+export {
+  useAgentPromoteToEnvPermission,
+  type UseAgentPromoteToEnvPermissionResult,
+} from './hooks/useAgentPromoteToEnvPermission';
+export {
   useReleaseBindingPermission,
   type UseReleaseBindingPermissionResult,
 } from './hooks/useReleaseBindingPermission';

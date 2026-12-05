@@ -43,6 +43,8 @@ import {
   openchoreoEndpointDeletePermission,
   openchoreoEndpointTypeUpdatePermission,
   openchoreoEndpointTypeDeletePermission,
+  openchoreoAgentUpdatePermission,
+  openchoreoAgentDeletePermission,
   openchoreoClusterEndpointTypeUpdatePermission,
   openchoreoClusterEndpointTypeDeletePermission,
   openchoreoClusterTraitUpdatePermission,
@@ -127,6 +129,13 @@ export const KIND_TO_PERMISSIONS: Record<string, PermissionEntry> = {
   endpointtype: {
     update: openchoreoEndpointTypeUpdatePermission,
     delete: openchoreoEndpointTypeDeletePermission,
+    isResourceScoped: true,
+  },
+  // AgentTypes and ClusterAgentTypes have no entry: the API only reads them,
+  // so their definitions stay read-only.
+  agent: {
+    update: openchoreoAgentUpdatePermission,
+    delete: openchoreoAgentDeletePermission,
     isResourceScoped: true,
   },
   componenttype: {

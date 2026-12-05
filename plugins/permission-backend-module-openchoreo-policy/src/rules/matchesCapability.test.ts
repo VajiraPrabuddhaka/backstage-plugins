@@ -270,6 +270,7 @@ describe('matchesCapability.apply', () => {
   describe('namespace-scoped kinds', () => {
     const namespaceScopedKinds = [
       'ComponentType',
+      'AgentType',
       'TraitType',
       'Workflow',
       'Environment',
@@ -313,6 +314,34 @@ describe('matchesCapability.apply', () => {
       expect(
         apply(entity, {
           allowedPaths: ['ns/acme/project/foo/component/bar'],
+          deniedPaths: [],
+        }),
+      ).toBe(false);
+    });
+  });
+
+  describe('agent entities', () => {
+    const agent = () =>
+      makeEntity('Agent', {
+        [CHOREO_ANNOTATIONS.NAMESPACE]: 'default',
+        [CHOREO_ANNOTATIONS.PROJECT]: 'support-desk',
+      });
+
+    it('allows an agent action granted on its project', () => {
+      expect(
+        apply(agent(), {
+          action: 'agentreleasebinding:update',
+          allowedPaths: ['ns/default/project/support-desk'],
+          deniedPaths: [],
+        }),
+      ).toBe(true);
+    });
+
+    it('denies an agent action granted on another project', () => {
+      expect(
+        apply(agent(), {
+          action: 'agent:update',
+          allowedPaths: ['ns/default/project/billing'],
           deniedPaths: [],
         }),
       ).toBe(false);
