@@ -2069,6 +2069,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/clusteragenttypes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List cluster agent types
+     * @description Returns a paginated list of cluster-scoped agent types.
+     */
+    get: operations['listClusterAgentTypes'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/clusteragenttypes/{clusterAgentTypeName}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get cluster agent type
+     * @description Returns details of a specific cluster-scoped agent type.
+     */
+    get: operations['getClusterAgentType'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/clusterprojecttypes': {
     parameters: {
       query?: never;
@@ -2752,6 +2792,190 @@ export interface paths {
      * @description Deletes an endpoint release binding by name. The binding finalizer deletes the underlying RenderedRelease first, removing its routes from the data plane.
      */
     delete: operations['deleteEndpointReleaseBinding'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/namespaces/{namespaceName}/agenttypes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List agent types
+     * @description Returns a paginated list of agent types in the namespace.
+     */
+    get: operations['listAgentTypes'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/namespaces/{namespaceName}/agenttypes/{agentTypeName}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get agent type
+     * @description Returns details of a specific agent type.
+     */
+    get: operations['getAgentType'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/namespaces/{namespaceName}/agents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List agents
+     * @description Returns a paginated list of agents within a namespace, optionally filtered by project.
+     */
+    get: operations['listAgents'];
+    put?: never;
+    /**
+     * Create agent
+     * @description Creates a new agent within a namespace. The project in spec.owner.projectName has to exist.
+     */
+    post: operations['createAgent'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/namespaces/{namespaceName}/agents/{agentName}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get agent
+     * @description Returns details of a specific agent.
+     */
+    get: operations['getAgent'];
+    /**
+     * Update agent
+     * @description Replaces an existing agent (full update). spec.owner and spec.agentType cannot be changed. A change to the spec makes the Agent controller cut a new AgentRelease.
+     */
+    put: operations['updateAgent'];
+    post?: never;
+    /**
+     * Delete agent
+     * @description Deletes an agent by name. The Agent finalizer first deletes the Workload that its build wrote, its AgentReleaseBindings and its AgentReleases.
+     */
+    delete: operations['deleteAgent'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/namespaces/{namespaceName}/agentreleases': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List agent releases
+     * @description Returns a paginated list of agent releases within a namespace, optionally filtered by agent.
+     */
+    get: operations['listAgentReleases'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/namespaces/{namespaceName}/agentreleases/{agentReleaseName}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get agent release
+     * @description Returns details of a specific agent release.
+     */
+    get: operations['getAgentRelease'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/namespaces/{namespaceName}/agentreleasebindings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List agent release bindings
+     * @description Returns a paginated list of agent release bindings within a namespace, optionally filtered by agent.
+     */
+    get: operations['listAgentReleaseBindings'];
+    put?: never;
+    /**
+     * Create agent release binding
+     * @description Creates a new agent release binding within a namespace. The agent in spec.owner.agentName has to exist in the project in spec.owner.projectName, and an agent has at most one binding per environment.
+     */
+    post: operations['createAgentReleaseBinding'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get agent release binding
+     * @description Returns details of a specific agent release binding.
+     */
+    get: operations['getAgentReleaseBinding'];
+    /**
+     * Update agent release binding
+     * @description Replaces an existing agent release binding (full update). Used to move the binding to another AgentRelease with `spec.releaseName` (to promote or roll back), or to change its environment configs, workload overrides or state. `spec.owner` and `spec.environment` cannot be changed.
+     */
+    put: operations['updateAgentReleaseBinding'];
+    post?: never;
+    /**
+     * Delete agent release binding
+     * @description Deletes an agent release binding by name. The binding finalizer deletes the underlying RenderedRelease first, which removes the agent from the environment.
+     */
+    delete: operations['deleteAgentReleaseBinding'];
     options?: never;
     head?: never;
     patch?: never;
@@ -5263,11 +5487,11 @@ export interface components {
        */
       name: string;
       /**
-       * @description Endpoint type (HTTP, gRPC, GraphQL, Websocket, TCP, UDP)
+       * @description Endpoint type (HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A)
        * @example HTTP
        * @enum {string}
        */
-      type?: 'HTTP' | 'gRPC' | 'GraphQL' | 'Websocket' | 'TCP' | 'UDP';
+      type?: 'HTTP' | 'gRPC' | 'GraphQL' | 'Websocket' | 'TCP' | 'UDP' | 'A2A';
       serviceURL?: components['schemas']['EndpointURL'];
       /**
        * @description Resolved public URL for this endpoint, derived from the rendered HTTPRoute
@@ -6033,7 +6257,7 @@ export interface components {
     AllowedEndpointType: {
       /** @description Optional alias a workload endpoint can name to pick this entry when several match its protocol. */
       name?: string;
-      /** @description Workload endpoint protocols this entry applies to (HTTP, gRPC, GraphQL, Websocket, TCP, UDP). */
+      /** @description Workload endpoint protocols this entry applies to (HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A). */
       protocols: string[];
       ref: components['schemas']['EndpointTypeRef'];
       /** @description Marks this entry as the automatic choice for its protocols. At most one default entry may match a protocol. */
@@ -6066,7 +6290,7 @@ export interface components {
     };
     /** @description Desired state of an Endpoint. spec.owner.projectName and spec.type are immutable after creation. */
     EndpointSpec: {
-      /** @description Identifies what owns this Endpoint, and so what deleting removes it: the release line when releaseLineName is set, the component when componentName is set, otherwise the project. */
+      /** @description Identifies what owns this Endpoint, and so what deleting removes it: the release line when releaseLineName is set, the component when componentName is set, the agent when agentName is set, otherwise the project. componentName and agentName cannot both be set. */
       owner: {
         /**
          * @description Parent project name. Immutable.
@@ -6083,6 +6307,11 @@ export interface components {
          * @example next
          */
         releaseLineName?: string;
+        /**
+         * @description Agent that owns this Endpoint. Every backend must route to it. When an update makes a backend route to another agent or to a component, the API drops this field so the project owns the Endpoint.
+         * @example billing-agent
+         */
+        agentName?: string;
       };
       type: components['schemas']['EndpointTypeRef'];
       /** @description Scopes this Endpoint exposes its backends to. Project asks the EndpointType to serve callers in the Endpoint's project, typically with a Kubernetes Service. Reachability comes from what the types render; without project listed, callers in the project reach a backend only through the Service its ComponentType renders, when it renders one. */
@@ -6113,8 +6342,9 @@ export interface components {
        * @default Component
        * @enum {string}
        */
-      kind: 'Component';
+      kind: 'Component' | 'Agent';
       component?: components['schemas']['EndpointComponentBackend'];
+      agent?: components['schemas']['EndpointAgentBackend'];
       /**
        * Format: int32
        * @description Relative share of traffic. Gateway API semantics; 0 sends no traffic.
@@ -6140,6 +6370,19 @@ export interface components {
        * @example next
        */
       releaseLine?: string;
+    };
+    /** @description References a named workload endpoint of an Agent in the Endpoint's project. An Agent has only its main line, so there is no release line to name. */
+    EndpointAgentBackend: {
+      /**
+       * @description Agent name.
+       * @example billing-agent
+       */
+      name: string;
+      /**
+       * @description Name of the endpoint of the agent's workload: the one the Agent carries inline, or else the Workload its build writes.
+       * @example a2a
+       */
+      endpoint: string;
     };
     /** @description Observed state of an Endpoint. */
     EndpointStatus: {
@@ -6403,7 +6646,7 @@ export interface components {
        * @description Kind of the resolved backend.
        * @enum {string}
        */
-      kind: 'Component';
+      kind: 'Component' | 'Agent';
       /**
        * Format: int32
        * @description Effective weight applied to this backend.
@@ -6433,6 +6676,682 @@ export interface components {
       /** @description Resolution of each backendRef in this binding's environment. */
       backends?: components['schemas']['ResolvedEndpointBackend'][];
       urls?: components['schemas']['EndpointReleaseBindingURLs'];
+    };
+    /** @description Desired state of a (Cluster)AgentType: the templates that turn an Agent into runtime objects, what a developer may set, and the rules an agent of the type has to pass. A ClusterAgentType may refer only to cluster-scoped kinds (ClusterWorkflow, ClusterTrait and ClusterEndpointType). */
+    AgentTypeSpec: {
+      /**
+       * @description Where an agent of this type runs. With deployment, the type renders one Deployment with the id deployment, and OpenChoreo reads its health. With agent-sandbox and agent-substrate, the type renders no Kubernetes workload kind, and readyWhen decides when the agent is ready. Immutable.
+       * @example deployment
+       * @enum {string}
+       */
+      workloadType: 'deployment' | 'agent-sandbox' | 'agent-substrate';
+      /** @description Workflows that a developer may use to build an agent of this type. If empty, no workflows are allowed. */
+      allowedWorkflows?: {
+        /**
+         * @description Kind of the workflow (Workflow or ClusterWorkflow)
+         * @default ClusterWorkflow
+         * @enum {string}
+         */
+        kind: 'Workflow' | 'ClusterWorkflow';
+        /** @description Name of the workflow */
+        name: string;
+      }[];
+      parameters?: components['schemas']['SchemaSection'];
+      environmentConfigs?: components['schemas']['SchemaSection'];
+      /** @description Trait instances that every agent of this type gets. A developer cannot remove them. */
+      traits?: {
+        /**
+         * @description Kind of the trait (Trait or ClusterTrait)
+         * @default Trait
+         * @enum {string}
+         */
+        kind: 'Trait' | 'ClusterTrait';
+        /** @description Name of the trait */
+        name: string;
+        /** @description Unique instance name of the trait */
+        instanceName: string;
+        /** @description Trait parameter values, as literals or ${...} expressions */
+        parameters?: {
+          [key: string]: unknown;
+        };
+        /** @description Trait environment config values, as literals or ${...} expressions */
+        environmentConfigs?: {
+          [key: string]: unknown;
+        };
+      }[];
+      /** @description Traits that a developer may attach to an Agent, beyond the embedded ones. If empty, no trait may be attached. */
+      allowedTraits?: {
+        /**
+         * @description Kind of the trait (Trait or ClusterTrait)
+         * @default Trait
+         * @enum {string}
+         */
+        kind: 'Trait' | 'ClusterTrait';
+        /** @description Name of the trait */
+        name: string;
+      }[];
+      /** @description Declares which EndpointType or ClusterEndpointType may expose a workload endpoint of an agent of this type, keyed on the endpoint's protocol. At most one default entry may match a protocol. */
+      allowedEndpoints?: components['schemas']['AllowedEndpointType'][];
+      /** @description Rules on the context, evaluated before rendering. All of them must be true for the agent to render. */
+      preRenderValidations?: components['schemas']['ValidationRule'][];
+      /** @description Rules on the rendered objects, evaluated after all traits are applied. */
+      postRenderValidations?: components['schemas']['PostRenderValidation'][];
+      /** @description Templates of the runtime objects of an agent of this type. */
+      resources: components['schemas']['AgentResourceTemplate'][];
+    };
+    /** @description Template of one runtime object of an AgentType. */
+    AgentResourceTemplate: {
+      /**
+       * @description Identifies the resource within the type. In a deployment type, the id of the Deployment is deployment.
+       * @example deployment
+       */
+      id: string;
+      /**
+       * @description Plane the resource is deployed to
+       * @default dataplane
+       * @enum {string}
+       */
+      targetPlane: 'dataplane' | 'observabilityplane';
+      /** @description A ${...} boolean. The resource is rendered only when it is true. */
+      includeWhen?: string;
+      /** @description A ${...} list or map. The resource is rendered once per item. */
+      forEach?: string;
+      /** @description Name of the loop variable when forEach is set */
+      var?: string;
+      /** @description The object, with ${...} expressions */
+      template: {
+        [key: string]: unknown;
+      };
+      /** @description A ${...} boolean on the applied object, which it reads as applied.<id>. Without it, the resource falls back to the health that OpenChoreo infers for its kind. */
+      readyWhen?: string;
+    };
+    /** @description Paginated list of cluster agent types */
+    ClusterAgentTypeList: {
+      items: components['schemas']['ClusterAgentType'][];
+      pagination: components['schemas']['Pagination'];
+    };
+    /**
+     * @description ClusterAgentType resource.
+     *     Cluster-scoped form of AgentType, which an Agent in any namespace can name.
+     */
+    ClusterAgentType: {
+      /**
+       * @description API version of the resource
+       * @example openchoreo.dev/v1alpha1
+       */
+      readonly apiVersion?: string;
+      /**
+       * @description Kind of the resource
+       * @example ClusterAgentType
+       */
+      readonly kind?: string;
+      metadata: components['schemas']['ObjectMeta'];
+      spec?: components['schemas']['AgentTypeSpec'];
+      /** @description ClusterAgentType status (currently empty) */
+      readonly status?: Record<string, never>;
+    };
+    /** @description Paginated list of agent types */
+    AgentTypeList: {
+      items: components['schemas']['AgentType'][];
+      pagination: components['schemas']['Pagination'];
+    };
+    /**
+     * @description AgentType resource.
+     *     Defines one way of running AI agents in a namespace. Agents name it from Agent.spec.agentType.
+     */
+    AgentType: {
+      /**
+       * @description API version of the resource
+       * @example openchoreo.dev/v1alpha1
+       */
+      readonly apiVersion?: string;
+      /**
+       * @description Kind of the resource
+       * @example AgentType
+       */
+      readonly kind?: string;
+      metadata: components['schemas']['ObjectMeta'];
+      spec?: components['schemas']['AgentTypeSpec'];
+      /** @description AgentType status (currently empty) */
+      readonly status?: Record<string, never>;
+    };
+    /** @description Reference to the AgentType or ClusterAgentType of an Agent. */
+    AgentTypeRef: {
+      /**
+       * @description Kind of the type. Defaults to AgentType (namespaced).
+       * @default AgentType
+       * @enum {string}
+       */
+      kind: 'AgentType' | 'ClusterAgentType';
+      /**
+       * @description Name of the type
+       * @example support-desk-agent
+       */
+      name: string;
+    };
+    /** @description Paginated list of agents */
+    AgentList: {
+      items: components['schemas']['Agent'][];
+      pagination: components['schemas']['Pagination'];
+    };
+    /**
+     * @description Agent resource.
+     *     Runs an AI agent. It names an AgentType and says what the agent is, with its system prompt,
+     *     models, tools and workspace. The AgentType decides how the agent runs.
+     */
+    Agent: {
+      /**
+       * @description API version of the resource
+       * @example openchoreo.dev/v1alpha1
+       */
+      readonly apiVersion?: string;
+      /**
+       * @description Kind of the resource
+       * @example Agent
+       */
+      readonly kind?: string;
+      metadata: components['schemas']['ObjectMeta'];
+      spec?: components['schemas']['AgentSpec'];
+      readonly status?: components['schemas']['AgentStatus'];
+    };
+    /** @description Desired state of an Agent. spec.owner and spec.agentType cannot be changed after creation. workload and workflow cannot both be set, and autoBuild needs workflow. */
+    AgentSpec: {
+      owner: components['schemas']['AgentOwner'];
+      agentType: components['schemas']['AgentTypeRef'];
+      /** @description Deploys each new release to the first environment of the project's deployment pipeline. */
+      autoDeploy?: boolean;
+      /** @description Builds when code is pushed to the repository. It needs workflow. Agents do not build on a push yet. */
+      autoBuild?: boolean;
+      workflow?: components['schemas']['ComponentWorkflowConfig'];
+      /** @description Values for the parameters schema of the AgentType */
+      parameters?: {
+        [key: string]: unknown;
+      };
+      /** @description Traits that the developer attaches. Each has to be in the allowedTraits of the type. */
+      traits?: components['schemas']['ComponentTrait'][];
+      systemPrompt?: components['schemas']['AgentSystemPrompt'];
+      models?: components['schemas']['AgentModels'];
+      tools?: components['schemas']['AgentTools'];
+      workspace?: components['schemas']['AgentWorkspace'];
+      workload?: components['schemas']['WorkloadTemplateSpec'];
+    };
+    /** @description Project of an Agent */
+    AgentOwner: {
+      /**
+       * @description Name of the project. Immutable.
+       * @example support-desk
+       */
+      projectName: string;
+    };
+    /** @description Observed state of an Agent */
+    AgentStatus: {
+      /**
+       * Format: int64
+       * @description Generation that the controller has seen
+       */
+      observedGeneration?: number;
+      /** @description Ready, with a reason when it is False, and Finalizing while the agent is deleted. */
+      conditions?: components['schemas']['Condition'][];
+      /** @description Latest AgentRelease of the agent */
+      latestRelease?: {
+        /**
+         * @description Name of the AgentRelease
+         * @example support-triage-bcff8f7d8
+         */
+        name?: string;
+        /**
+         * @description Hash of the release
+         * @example bcff8f7d8
+         */
+        releaseHash?: string;
+      };
+    };
+    /** @description System prompt of an Agent, inline in value or read from a file of the workload with valueFrom. Exactly one of the two is set. The release freezes the text. */
+    AgentSystemPrompt: {
+      /** @description Text of the prompt */
+      value?: string;
+      valueFrom?: components['schemas']['AgentSystemPromptValueFrom'];
+    };
+    /** @description Where the system prompt of an Agent is read from */
+    AgentSystemPromptValueFrom: {
+      /**
+       * @description Key of a file of the agent's workload (container.files of spec.workload, or of the Workload that a build writes) that holds the prompt. The file needs an inline value.
+       * @example prompt.md
+       */
+      workloadFile: string;
+    };
+    /** @description Models that an agent calls. A model is always called as the agent itself. */
+    AgentModels: {
+      /** @description Models that Resources of the agent's project provide. The outputs of each Resource reach the agent under the env var names in envBindings. */
+      resources?: components['schemas']['WorkloadResourceDependency'][];
+      /** @description Models that Endpoints serve, such as a proxy in front of a hosted provider. An Endpoint does not publish outputs yet, so a model Endpoint has no effect for now. */
+      endpoints?: components['schemas']['AgentModelEndpoint'][];
+    };
+    /** @description A model that an Endpoint serves */
+    AgentModelEndpoint: {
+      /** @description Name of the Endpoint */
+      ref: string;
+      /** @description Project of the Endpoint. If empty, it is the agent's project. */
+      project?: string;
+      /**
+       * @description Visibility level at which the agent consumes the Endpoint
+       * @enum {string}
+       */
+      visibility: 'project' | 'namespace' | 'internal' | 'external';
+      /** @description Maps an output of the Endpoint to the name of an env var */
+      envBindings?: {
+        [key: string]: string;
+      };
+    };
+    /** @description MCP servers and other agents that an agent calls */
+    AgentTools: {
+      /** @description MCP servers that the agent calls */
+      mcp?: components['schemas']['AgentMCPTool'][];
+      /** @description Other agents that the agent calls over A2A */
+      a2a?: components['schemas']['AgentA2ATool'][];
+    };
+    /** @description An MCP server that an agent calls: an endpoint of a Component, or an Endpoint (e.g., one that a gateway serves in front of several MCP servers). Exactly one of component and endpoint is set. */
+    AgentMCPTool: {
+      component?: components['schemas']['AgentMCPComponentTarget'];
+      endpoint?: components['schemas']['AgentToolEndpointTarget'];
+      envBindings: components['schemas']['ConnectionEnvBindings'];
+      /** @description Tools of the server that the agent uses. A type can require the list. */
+      tools?: string[];
+    };
+    /** @description An endpoint of a Component that serves an MCP server */
+    AgentMCPComponentTarget: {
+      /** @description Project of the Component. If empty, it is the agent's project. */
+      project?: string;
+      /**
+       * @description Name of the Component
+       * @example gitea-mcp
+       */
+      name: string;
+      /** @description Release line of the Component. Omitted for its main line. */
+      releaseLine?: string;
+      /**
+       * @description Name of the endpoint on the Component
+       * @example mcp
+       */
+      endpoint: string;
+    };
+    /** @description An Endpoint that serves a tool of an agent, an MCP server or another agent. Such an entry is not resolved yet, so it has no effect for now. */
+    AgentToolEndpointTarget: {
+      /** @description Project of the Endpoint. If empty, it is the agent's project. */
+      project?: string;
+      /** @description Name of the Endpoint */
+      name: string;
+      /**
+       * @description Visibility level at which the agent consumes the Endpoint
+       * @enum {string}
+       */
+      visibility: 'project' | 'namespace' | 'internal' | 'external';
+    };
+    /** @description Another agent that an agent calls over A2A: an endpoint of an Agent, or an Endpoint that routes to one. Exactly one of agent and endpoint is set. */
+    AgentA2ATool: {
+      agent?: components['schemas']['AgentA2AAgentTarget'];
+      endpoint?: components['schemas']['AgentToolEndpointTarget'];
+      envBindings: components['schemas']['ConnectionEnvBindings'];
+    };
+    /** @description An endpoint of an Agent that another agent calls */
+    AgentA2AAgentTarget: {
+      /** @description Project of the Agent. If empty, it is the calling agent's project. */
+      project?: string;
+      /**
+       * @description Name of the Agent
+       * @example billing-agent
+       */
+      name: string;
+      /**
+       * @description Name of the endpoint on the Agent
+       * @example a2a
+       */
+      endpoint: string;
+    };
+    /** @description Content that an agent works with */
+    AgentWorkspace: {
+      /** @description Files and folders that the agent works with, such as its skills. The AgentType decides how each one is fetched and mounted. Volume names are unique in the Agent. */
+      volumes?: components['schemas']['AgentWorkspaceVolume'][];
+    };
+    /** @description A file or a folder that an agent works with */
+    AgentWorkspaceVolume: {
+      /**
+       * @description Name of the volume, unique in the Agent
+       * @example triage-rubric
+       */
+      name: string;
+      /**
+       * @description What the volume is (e.g., skill or git). The AgentType gives each type its meaning.
+       * @example skill
+       */
+      type: string;
+      /** @description Values that the AgentType reads for the volume, such as the image of a skill */
+      parameters?: {
+        [key: string]: unknown;
+      };
+    };
+    /** @description A workload without an owner: its container, endpoints and dependencies. An Agent carries one inline when it is not built by OpenChoreo, and an AgentRelease freezes one. */
+    WorkloadTemplateSpec: {
+      container: components['schemas']['WorkloadContainer'];
+      /** @description Named endpoint specifications */
+      endpoints?: {
+        [key: string]: components['schemas']['WorkloadEndpoint'];
+      };
+      /** @description Dependencies on other components' endpoints and on Resources */
+      dependencies?: {
+        /** @description Endpoint connections to other components */
+        endpoints?: components['schemas']['WorkloadConnection'][];
+        /** @description Resource dependencies, each wiring outputs of a Resource into the container */
+        resources?: components['schemas']['WorkloadResourceDependency'][];
+      };
+      source?: components['schemas']['WorkloadSource'];
+    };
+    /** @description Paginated list of agent releases */
+    AgentReleaseList: {
+      items: components['schemas']['AgentRelease'][];
+      pagination: components['schemas']['Pagination'];
+    };
+    /**
+     * @description AgentRelease resource.
+     *     Immutable snapshot of an Agent: the type, the traits, the parameters, the workload, the
+     *     system prompt, the models, the tools and the workspace. The Agent controller cuts it, and
+     *     an AgentReleaseBinding renders the agent from it.
+     */
+    AgentRelease: {
+      /**
+       * @description API version of the resource
+       * @example openchoreo.dev/v1alpha1
+       */
+      readonly apiVersion?: string;
+      /**
+       * @description Kind of the resource
+       * @example AgentRelease
+       */
+      readonly kind?: string;
+      metadata: components['schemas']['ObjectMeta'];
+      spec?: components['schemas']['AgentReleaseSpec'];
+      /** @description AgentRelease status (currently empty) */
+      readonly status?: Record<string, never>;
+    };
+    /** @description Desired state of an AgentRelease. Immutable after creation. */
+    AgentReleaseSpec: {
+      owner: components['schemas']['AgentReleaseOwner'];
+      /** @description Frozen copy of the AgentType or ClusterAgentType at the time of the release. A ClusterAgentType is stored in its namespace-scoped form. */
+      agentType: {
+        /**
+         * @description Kind of the type (AgentType or ClusterAgentType)
+         * @enum {string}
+         */
+        kind: 'AgentType' | 'ClusterAgentType';
+        /**
+         * @description Name of the type
+         * @example support-desk-agent
+         */
+        name: string;
+        spec: components['schemas']['AgentTypeSpec'];
+      };
+      /** @description Frozen specs of the embedded traits and of the traits that the developer attached */
+      traits?: {
+        /**
+         * @description Kind of the trait (Trait or ClusterTrait)
+         * @enum {string}
+         */
+        kind: 'Trait' | 'ClusterTrait';
+        /** @description Name of the trait */
+        name: string;
+        /** @description Frozen spec of the trait */
+        spec: {
+          [key: string]: unknown;
+        };
+      }[];
+      /** @description Parameter values and trait instances of the Agent at the time of the release */
+      agentProfile?: {
+        /** @description Values for the parameters schema of the AgentType */
+        parameters?: {
+          [key: string]: unknown;
+        };
+        /** @description Trait instances that the developer attached */
+        traits?: components['schemas']['ComponentTrait'][];
+      };
+      workload: components['schemas']['WorkloadTemplateSpec'];
+      agent?: components['schemas']['AgentReleaseEntries'];
+      workspace?: components['schemas']['AgentWorkspace'];
+    };
+    /** @description Agent and project an AgentRelease belongs to */
+    AgentReleaseOwner: {
+      /**
+       * @description Name of the project of the agent
+       * @example support-desk
+       */
+      projectName: string;
+      /**
+       * @description Name of the agent
+       * @example support-triage
+       */
+      agentName: string;
+    };
+    /** @description System prompt, models and tools of an Agent as a release froze them */
+    AgentReleaseEntries: {
+      /** @description Text of the system prompt. A prompt that the Agent reads from a workload file is frozen as its text. */
+      systemPrompt?: string;
+      models?: components['schemas']['AgentReleaseModels'];
+      tools?: components['schemas']['AgentTools'];
+    };
+    /** @description Models of an Agent as a release froze them */
+    AgentReleaseModels: {
+      /** @description Models that Resources of the agent's project provide, each with the type of its Resource */
+      resources?: components['schemas']['AgentReleaseModelResource'][];
+      /** @description Models that another Component serves */
+      endpoints?: components['schemas']['WorkloadConnection'][];
+    };
+    /** @description A model Resource of an Agent, with the type of the Resource at the time of the release */
+    AgentReleaseModelResource: {
+      /**
+       * @description Name of the Resource
+       * @example openrouter
+       */
+      ref: string;
+      /** @description Maps an output of the Resource to the name of an env var */
+      envBindings?: {
+        [key: string]: string;
+      };
+      /** @description Maps an output of the Resource to a mount path */
+      fileBindings?: {
+        [key: string]: string;
+      };
+      /**
+       * @description Name of the ResourceType or ClusterResourceType of the Resource. The rules of a type read it to limit the models an agent may use.
+       * @example llm-model
+       */
+      resourceType?: string;
+    };
+    /** @description Paginated list of agent release bindings */
+    AgentReleaseBindingList: {
+      items: components['schemas']['AgentReleaseBinding'][];
+      pagination: components['schemas']['Pagination'];
+    };
+    /**
+     * @description AgentReleaseBinding resource.
+     *     Binds an AgentRelease to one environment, with the settings of that environment. For an
+     *     Agent with spec.autoDeploy, the Agent controller creates the binding of the first
+     *     environment and moves it to each new AgentRelease.
+     */
+    AgentReleaseBinding: {
+      /**
+       * @description API version of the resource
+       * @example openchoreo.dev/v1alpha1
+       */
+      readonly apiVersion?: string;
+      /**
+       * @description Kind of the resource
+       * @example AgentReleaseBinding
+       */
+      readonly kind?: string;
+      metadata: components['schemas']['ObjectMeta'];
+      spec?: components['schemas']['AgentReleaseBindingSpec'];
+      readonly status?: components['schemas']['AgentReleaseBindingStatus'];
+    };
+    /** @description Desired state of an AgentReleaseBinding. spec.owner and spec.environment cannot be changed after creation. */
+    AgentReleaseBindingSpec: {
+      owner: components['schemas']['AgentReleaseBindingOwner'];
+      /**
+       * @description Name of the environment. Immutable.
+       * @example development
+       */
+      environment: string;
+      /**
+       * @description Name of the AgentRelease to bind. Set it to another release of the agent to promote or roll back. For an Agent with autoDeploy, the Agent controller sets it in the first environment.
+       * @example support-triage-bcff8f7d8
+       */
+      releaseName?: string;
+      /** @description Values for the environmentConfigs schema of the AgentType in this environment */
+      agentTypeEnvironmentConfigs?: {
+        [key: string]: unknown;
+      };
+      /** @description Values for the traits that the developer attached, in this environment, keyed by instance name. They do not reach an embedded trait. */
+      traitEnvironmentConfigs?: {
+        [key: string]: unknown;
+      };
+      workloadOverrides?: components['schemas']['WorkloadOverrides'];
+      /**
+       * @description Whether the agent runs in this environment. Undeploy removes its objects from the data plane.
+       * @default Active
+       * @example Active
+       * @enum {string}
+       */
+      state: 'Active' | 'Undeploy';
+    };
+    /** @description Agent and project an AgentReleaseBinding belongs to */
+    AgentReleaseBindingOwner: {
+      /**
+       * @description Name of the project of the agent. Immutable.
+       * @example support-desk
+       */
+      projectName: string;
+      /**
+       * @description Name of the agent. Immutable.
+       * @example support-triage
+       */
+      agentName: string;
+    };
+    /** @description Observed state of an AgentReleaseBinding */
+    AgentReleaseBindingStatus: {
+      /**
+       * Format: int64
+       * @description Most recent generation observed by the controller
+       */
+      observedGeneration?: number;
+      /**
+       * Format: date-time
+       * @description Time of the last spec change that the controller saw
+       */
+      lastSpecUpdateTime?: string;
+      /** @description ReleaseSynced, ConnectionsResolved, ResourceDependenciesReady, ResourcesReady and the aggregated Ready, and Finalizing while the binding is deleted. */
+      conditions?: components['schemas']['Condition'][];
+      /** @description Resolved URLs of the agent's workload endpoints in this environment */
+      endpoints?: components['schemas']['EndpointURLStatus'][];
+      /**
+       * Format: int64
+       * @description Generation that endpoints was last computed from. When it matches the generation, an endpoint listed without a serviceURL has no Service from the AgentType. Zero while the binding renders nothing.
+       */
+      endpointsObservedGeneration?: number;
+      /** @description Endpoints that the agent calls, in the order of the render context: model endpoints, MCP servers, other agents, then the workload's own dependencies. */
+      connectionTargets?: components['schemas']['AgentConnectionTarget'][];
+      /** @description Connection targets whose addresses are known */
+      resolvedConnections?: components['schemas']['AgentResolvedConnection'][];
+      /** @description Connection targets whose addresses are not known yet */
+      pendingConnections?: components['schemas']['AgentPendingConnection'][];
+      /** @description Resources that the agent uses, its model Resources first and then the workload's own Resource dependencies */
+      resourceDependencyTargets?: components['schemas']['ResourceDependencyTarget'][];
+      /** @description Resource dependencies that are not ready yet */
+      pendingResourceDependencies?: components['schemas']['PendingResourceDependency'][];
+    };
+    /** @description An endpoint that an agent calls: a model endpoint or an MCP server on a Component, or another Agent. Exactly one of component and agent is set. */
+    AgentConnectionTarget: {
+      /** @description Control plane namespace of the target */
+      namespace: string;
+      /** @description Project of the target */
+      project: string;
+      /** @description Target Component. Empty when the target is an Agent. */
+      component?: string;
+      /** @description Target Agent. Empty when the target is a Component. */
+      agent?: string;
+      /** @description Release line of the target. Empty for its main line. */
+      releaseLine?: string;
+      /** @description Name of the endpoint on the target */
+      endpoint: string;
+      /**
+       * @description Visibility level at which the agent consumes the endpoint
+       * @enum {string}
+       */
+      visibility: 'project' | 'namespace' | 'internal' | 'external';
+      /** @description Environment of the target, which is the agent's own */
+      environment?: string;
+    };
+    /** @description A dependency of an agent whose address is known */
+    AgentResolvedConnection: {
+      /** @description Control plane namespace of the target */
+      namespace: string;
+      /** @description Project of the target */
+      project: string;
+      /** @description Target Component. Empty when the target is an Agent. */
+      component?: string;
+      /** @description Target Agent. Empty when the target is a Component. */
+      agent?: string;
+      /** @description Release line of the target. Empty for its main line. */
+      releaseLine?: string;
+      /** @description Name of the endpoint on the target */
+      endpoint: string;
+      /**
+       * @description Visibility level at which the endpoint was resolved
+       * @enum {string}
+       */
+      visibility: 'project' | 'namespace' | 'internal' | 'external';
+      url: components['schemas']['EndpointURL'];
+      /**
+       * Format: int32
+       * @description Pod port behind the target's Service
+       */
+      targetPort?: number;
+    };
+    /** @description A dependency of an agent whose address is not known yet */
+    AgentPendingConnection: {
+      /** @description Control plane namespace of the target */
+      namespace: string;
+      /** @description Project of the target */
+      project: string;
+      /** @description Target Component. Empty when the target is an Agent. */
+      component?: string;
+      /** @description Target Agent. Empty when the target is a Component. */
+      agent?: string;
+      /** @description Release line of the target. Empty for its main line. */
+      releaseLine?: string;
+      /** @description Name of the endpoint on the target */
+      endpoint: string;
+      /** @description Why the address is not known yet */
+      reason: string;
+    };
+    /** @description A Resource that a workload or an agent uses */
+    ResourceDependencyTarget: {
+      /** @description Control plane namespace of the consumer */
+      namespace: string;
+      /** @description Project of the Resource */
+      project: string;
+      /** @description Name of the Resource */
+      resourceName: string;
+      /** @description Environment of the consumer, which selects the ResourceReleaseBinding of the Resource */
+      environment: string;
+    };
+    /** @description A Resource dependency that is not ready yet */
+    PendingResourceDependency: {
+      /** @description Control plane namespace of the consumer */
+      namespace: string;
+      /** @description Project of the Resource */
+      project: string;
+      /** @description Name of the Resource */
+      resourceName: string;
+      /** @description Why the dependency is not ready (e.g., no binding found, a missing output, or a provider that is not ready) */
+      reason: string;
     };
     /**
      * @description RenderedRelease resource.
@@ -7405,7 +8324,7 @@ export interface components {
     };
     /** @description Desired state of a Workload */
     WorkloadSpec: {
-      /** @description Owner reference for the workload */
+      /** @description Owner reference for the workload: a Component, or an Agent whose build writes the workload. Exactly one of componentName and agentName is set. */
       owner?: {
         /**
          * @description Name of the owning project
@@ -7416,7 +8335,12 @@ export interface components {
          * @description Name of the owning component
          * @example api-service
          */
-        componentName: string;
+        componentName?: string;
+        /**
+         * @description Name of the owning agent, whose build writes the workload
+         * @example support-triage
+         */
+        agentName?: string;
         /**
          * @description Release line of the owning component. Omitted for the main line.
          * @example api-service-v2
@@ -7500,13 +8424,20 @@ export interface components {
        * @description Protocol the endpoint serves. Replaces type.
        * @enum {string}
        */
-      protocol?: 'HTTP' | 'gRPC' | 'GraphQL' | 'Websocket' | 'TCP' | 'UDP';
+      protocol?:
+        | 'HTTP'
+        | 'gRPC'
+        | 'GraphQL'
+        | 'Websocket'
+        | 'TCP'
+        | 'UDP'
+        | 'A2A';
       /**
        * @deprecated
        * @description Deprecated: use protocol. Protocol/technology of the endpoint.
        * @enum {string}
        */
-      type?: 'HTTP' | 'gRPC' | 'GraphQL' | 'Websocket' | 'TCP' | 'UDP';
+      type?: 'HTTP' | 'gRPC' | 'GraphQL' | 'Websocket' | 'TCP' | 'UDP' | 'A2A';
       /** @description Port exposed by the endpoint */
       port: number;
       /** @description Container listening port (defaults to port) */
@@ -8242,6 +9173,18 @@ export interface components {
     EndpointQueryParam: string;
     /** @description Endpoint release binding name */
     EndpointReleaseBindingNameParam: string;
+    /** @description ClusterAgentType name */
+    ClusterAgentTypeNameParam: string;
+    /** @description AgentType name */
+    AgentTypeNameParam: string;
+    /** @description Agent name */
+    AgentNameParam: string;
+    /** @description Agent release name */
+    AgentReleaseNameParam: string;
+    /** @description Filter by agent name (matches spec.owner.agentName) */
+    AgentQueryParam: string;
+    /** @description Agent release binding name */
+    AgentReleaseBindingNameParam: string;
     /** @description Role name */
     RoleNameParam: string;
     /** @description Role mapping ID */
@@ -13652,6 +14595,73 @@ export interface operations {
       500: components['responses']['InternalError'];
     };
   };
+  listClusterAgentTypes: {
+    parameters: {
+      query?: {
+        /**
+         * @description A label selector to filter resources using Kubernetes label selector syntax.
+         *     Supports equality-based requirements: "key=value" (equality), "key!=value" (inequality).
+         *     Supports set-based requirements: "key in (val1,val2)" (value in set), "key notin (val1,val2)" (value not in set).
+         *     Supports existence checks: "key" (label exists), "!key" (label does not exist).
+         *     Multiple requirements are comma-separated and ANDed together.
+         */
+        labelSelector?: components['parameters']['LabelSelectorParam'];
+        /** @description Maximum number of items to return per page */
+        limit?: components['parameters']['LimitParam'];
+        /**
+         * @description Opaque pagination cursor from a previous response.
+         *     Pass the `nextCursor` value from pagination metadata to fetch the next page.
+         */
+        cursor?: components['parameters']['CursorParam'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description List of cluster agent types */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClusterAgentTypeList'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getClusterAgentType: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ClusterAgentType name */
+        clusterAgentTypeName: components['parameters']['ClusterAgentTypeNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Cluster agent type details */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClusterAgentType'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
   listClusterProjectTypes: {
     parameters: {
       query?: {
@@ -15610,6 +16620,487 @@ export interface operations {
     requestBody?: never;
     responses: {
       /** @description Endpoint release binding deleted successfully */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAgentTypes: {
+    parameters: {
+      query?: {
+        /**
+         * @description A label selector to filter resources using Kubernetes label selector syntax.
+         *     Supports equality-based requirements: "key=value" (equality), "key!=value" (inequality).
+         *     Supports set-based requirements: "key in (val1,val2)" (value in set), "key notin (val1,val2)" (value not in set).
+         *     Supports existence checks: "key" (label exists), "!key" (label does not exist).
+         *     Multiple requirements are comma-separated and ANDed together.
+         */
+        labelSelector?: components['parameters']['LabelSelectorParam'];
+        /** @description Maximum number of items to return per page */
+        limit?: components['parameters']['LimitParam'];
+        /**
+         * @description Opaque pagination cursor from a previous response.
+         *     Pass the `nextCursor` value from pagination metadata to fetch the next page.
+         */
+        cursor?: components['parameters']['CursorParam'];
+      };
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description List of agent types */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AgentTypeList'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAgentType: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description AgentType name */
+        agentTypeName: components['parameters']['AgentTypeNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Agent type details */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AgentType'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAgents: {
+    parameters: {
+      query?: {
+        /** @description Filter resources by project name */
+        project?: components['parameters']['ProjectQueryParam'];
+        /**
+         * @description A label selector to filter resources using Kubernetes label selector syntax.
+         *     Supports equality-based requirements: "key=value" (equality), "key!=value" (inequality).
+         *     Supports set-based requirements: "key in (val1,val2)" (value in set), "key notin (val1,val2)" (value not in set).
+         *     Supports existence checks: "key" (label exists), "!key" (label does not exist).
+         *     Multiple requirements are comma-separated and ANDed together.
+         */
+        labelSelector?: components['parameters']['LabelSelectorParam'];
+        /** @description Maximum number of items to return per page */
+        limit?: components['parameters']['LimitParam'];
+        /**
+         * @description Opaque pagination cursor from a previous response.
+         *     Pass the `nextCursor` value from pagination metadata to fetch the next page.
+         */
+        cursor?: components['parameters']['CursorParam'];
+      };
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description List of agents */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AgentList'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  createAgent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Agent'];
+      };
+    };
+    responses: {
+      /** @description Agent created successfully */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Agent'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAgent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent name */
+        agentName: components['parameters']['AgentNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Agent details */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Agent'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  updateAgent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent name */
+        agentName: components['parameters']['AgentNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Agent'];
+      };
+    };
+    responses: {
+      /** @description Agent updated successfully */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Agent'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  deleteAgent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent name */
+        agentName: components['parameters']['AgentNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Agent deleted successfully */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAgentReleases: {
+    parameters: {
+      query?: {
+        /** @description Filter by agent name (matches spec.owner.agentName) */
+        agent?: components['parameters']['AgentQueryParam'];
+        /**
+         * @description A label selector to filter resources using Kubernetes label selector syntax.
+         *     Supports equality-based requirements: "key=value" (equality), "key!=value" (inequality).
+         *     Supports set-based requirements: "key in (val1,val2)" (value in set), "key notin (val1,val2)" (value not in set).
+         *     Supports existence checks: "key" (label exists), "!key" (label does not exist).
+         *     Multiple requirements are comma-separated and ANDed together.
+         */
+        labelSelector?: components['parameters']['LabelSelectorParam'];
+        /** @description Maximum number of items to return per page */
+        limit?: components['parameters']['LimitParam'];
+        /**
+         * @description Opaque pagination cursor from a previous response.
+         *     Pass the `nextCursor` value from pagination metadata to fetch the next page.
+         */
+        cursor?: components['parameters']['CursorParam'];
+      };
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description List of agent releases */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AgentReleaseList'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAgentRelease: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent release name */
+        agentReleaseName: components['parameters']['AgentReleaseNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Agent release details */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AgentRelease'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAgentReleaseBindings: {
+    parameters: {
+      query?: {
+        /** @description Filter by agent name (matches spec.owner.agentName) */
+        agent?: components['parameters']['AgentQueryParam'];
+        /**
+         * @description A label selector to filter resources using Kubernetes label selector syntax.
+         *     Supports equality-based requirements: "key=value" (equality), "key!=value" (inequality).
+         *     Supports set-based requirements: "key in (val1,val2)" (value in set), "key notin (val1,val2)" (value not in set).
+         *     Supports existence checks: "key" (label exists), "!key" (label does not exist).
+         *     Multiple requirements are comma-separated and ANDed together.
+         */
+        labelSelector?: components['parameters']['LabelSelectorParam'];
+        /** @description Maximum number of items to return per page */
+        limit?: components['parameters']['LimitParam'];
+        /**
+         * @description Opaque pagination cursor from a previous response.
+         *     Pass the `nextCursor` value from pagination metadata to fetch the next page.
+         */
+        cursor?: components['parameters']['CursorParam'];
+      };
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description List of agent release bindings */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AgentReleaseBindingList'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  createAgentReleaseBinding: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AgentReleaseBinding'];
+      };
+    };
+    responses: {
+      /** @description Agent release binding created successfully */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AgentReleaseBinding'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAgentReleaseBinding: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent release binding name */
+        agentReleaseBindingName: components['parameters']['AgentReleaseBindingNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Agent release binding details */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AgentReleaseBinding'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  updateAgentReleaseBinding: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent release binding name */
+        agentReleaseBindingName: components['parameters']['AgentReleaseBindingNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AgentReleaseBinding'];
+      };
+    };
+    responses: {
+      /** @description Agent release binding updated successfully */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AgentReleaseBinding'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  deleteAgentReleaseBinding: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent release binding name */
+        agentReleaseBindingName: components['parameters']['AgentReleaseBindingNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Agent release binding deleted successfully */
       204: {
         headers: {
           [name: string]: unknown;

@@ -850,7 +850,8 @@ export type WorkloadEndpointProtocol =
   | 'HTTP'
   | 'gRPC'
   | 'Websocket'
-  | 'GraphQL';
+  | 'GraphQL'
+  | 'A2A';
 
 export interface WorkloadEndpoint {
   /**

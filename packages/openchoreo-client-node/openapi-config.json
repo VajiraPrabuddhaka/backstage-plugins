@@ -19,7 +19,7 @@
   ],
   "versionField": "openChoreoVersion",
   "versionFile": "src/version.ts",
-  "lastSyncCommit": "12dce69e",
-  "lastSyncDate": "2026-11-19T13:26:45+05:30",
-  "lastSyncDescription": "feat: make the Backstage portal excludable at install time (#5200)"
+  "lastSyncCommit": "2c1f1083",
+  "lastSyncDate": "2026-12-05T14:27:23+05:30",
+  "lastSyncDescription": "feat: watch the agent kinds in the event forwarder"
 }
