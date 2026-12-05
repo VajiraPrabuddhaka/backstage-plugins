@@ -19,7 +19,7 @@
   ],
   "versionField": "openChoreoVersion",
   "versionFile": "src/version.ts",
-  "lastSyncCommit": "2c1f1083",
-  "lastSyncDate": "2026-12-05T14:27:23+05:30",
-  "lastSyncDescription": "feat: watch the agent kinds in the event forwarder"
+  "lastSyncCommit": "60865254e",
+  "lastSyncDate": "2026-12-05T15:40:35+05:30",
+  "lastSyncDescription": "feat(api): add an A2A proxy for agent release bindings"
 }

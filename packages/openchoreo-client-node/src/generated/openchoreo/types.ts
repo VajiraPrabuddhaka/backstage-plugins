@@ -2889,6 +2889,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/namespaces/{namespaceName}/agents/{agentName}/workflowruns': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List the build runs of an agent
+     * @description Returns a paginated list of the workflow runs that build the agent: the runs labeled with openchoreo.dev/agent and openchoreo.dev/project of the agent. A labelSelector narrows the list further. The logs, events and status of a run are served by the workflowruns endpoints.
+     */
+    get: operations['listAgentWorkflowRuns'];
+    put?: never;
+    /**
+     * Build an agent
+     * @description Starts a run of the agent's spec.workflow with its parameters, labeled with openchoreo.dev/project and openchoreo.dev/agent. The last step of the run writes the Workload of the agent. The agent must have a spec.workflow.
+     */
+    post: operations['createAgentWorkflowRun'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/namespaces/{namespaceName}/agentreleases': {
     parameters: {
       query?: never;
@@ -2976,6 +3000,110 @@ export interface paths {
      * @description Deletes an agent release binding by name. The binding finalizer deletes the underlying RenderedRelease first, which removes the agent from the environment.
      */
     delete: operations['deleteAgentReleaseBinding'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}/k8sresources/tree': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get K8s resource tree for an agent release binding
+     * @description Returns a hierarchical view of the live Kubernetes resources that the agent release binding deployed through its RenderedRelease, including child resources (ReplicaSets, Pods).
+     */
+    get: operations['getAgentReleaseBindingK8sResourceTree'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}/k8sresources/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get K8s resource events for an agent release binding
+     * @description Returns Kubernetes events for a specific resource in the agent release binding's resource tree.
+     */
+    get: operations['getAgentReleaseBindingK8sResourceEvents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}/k8sresources/logs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get pod logs for an agent release binding
+     * @description Returns logs for a specific pod in the agent release binding's resource tree.
+     */
+    get: operations['getAgentReleaseBindingK8sResourceLogs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}/a2a/agent-card': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get the A2A agent card of an agent release binding
+     * @description Returns the A2A agent card that the agent serves at /.well-known/agent-card.json in the environment of the binding, as the agent returns it. The card is read from the Service of the agent's A2A endpoint (status.endpoints of the binding) through the Kubernetes service proxy of the data plane, so the agent has to be running. Requires agent:invoke.
+     */
+    get: operations['getAgentReleaseBindingAgentCard'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}/a2a': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send an A2A request to an agent release binding
+     * @description Forwards one A2A JSON-RPC 2.0 request to the agent in the environment of the binding and returns the agent's JSON-RPC response as it is, including a JSON-RPC error. Requires agent:invoke.
+     *
+     *     Only these methods are allowed: message/send, tasks/get and tasks/cancel of A2A 0.3, and SendMessage, GetTask and CancelTask of A2A 1.0. Use the methods of the protocol version in the agent card (supportedInterfaces[].protocolVersion in an A2A 1.0 card). The request is sent with the A2A-Version header of its method's version, to the URL of the JSON-RPC interface in the agent card when it points at the agent's Service, or else to the path of the A2A endpoint.
+     *
+     *     A request goes through the cluster gateway and the Kubernetes service proxy of the data plane, which give it about 25 seconds and do not stream the response. So a message is never sent blocking: the API sets params.configuration.blocking to false on message/send and params.configuration.returnImmediately to true on SendMessage, and the agent answers at once with a Task. Poll the task with tasks/get or GetTask until it reaches a terminal state (completed, failed, canceled, rejected) or needs input.
+     */
+    post: operations['invokeAgentReleaseBinding'];
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -3218,7 +3346,8 @@ export interface components {
         | 'UNPROCESSABLE_CONTENT'
         | 'INTERNAL_ERROR'
         | 'NOT_IMPLEMENTED'
-        | 'UNKNOWN_GIT_PROVIDER';
+        | 'UNKNOWN_GIT_PROVIDER'
+        | 'BAD_GATEWAY';
       /** @description Additional error details (e.g., validation errors) */
       details?: {
         /**
@@ -7170,6 +7299,36 @@ export interface components {
       items: components['schemas']['AgentReleaseBinding'][];
       pagination: components['schemas']['Pagination'];
     };
+    /** @description The A2A agent card of an agent, as the agent serves it: its name, description, version, skills, capabilities, default input and output modes, and its interfaces (supportedInterfaces in A2A 1.0, url and preferredTransport in A2A 0.3). */
+    A2AAgentCard: {
+      [key: string]: unknown;
+    };
+    /**
+     * @description An A2A JSON-RPC 2.0 request: jsonrpc "2.0", an id, a method, and the params of the method.
+     * @example {
+     *       "jsonrpc": "2.0",
+     *       "id": "1",
+     *       "method": "SendMessage",
+     *       "params": {
+     *         "message": {
+     *           "messageId": "9229e770-767c-417b-a0b0-f0741243c589",
+     *           "role": "ROLE_USER",
+     *           "parts": [
+     *             {
+     *               "text": "In one sentence, what can you help with?"
+     *             }
+     *           ]
+     *         }
+     *       }
+     *     }
+     */
+    A2AJSONRPCRequest: {
+      [key: string]: unknown;
+    };
+    /** @description The A2A JSON-RPC 2.0 response of the agent: jsonrpc, the id of the request, and a result or an error. */
+    A2AJSONRPCResponse: {
+      [key: string]: unknown;
+    };
     /**
      * @description AgentReleaseBinding resource.
      *     Binds an AgentRelease to one environment, with the settings of that environment. For an
@@ -9080,6 +9239,21 @@ export interface components {
          * @example {
          *       "error": "Secret API is disabled on this server",
          *       "code": "NOT_IMPLEMENTED"
+         *     }
+         */
+        'application/json': components['schemas']['ErrorResponse'];
+      };
+    };
+    /** @description A service that the API calls for the request did not answer, or answered with an error */
+    BadGateway: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        /**
+         * @example {
+         *       "error": "The agent could not be reached: no endpoints available for service \"support-triage\"",
+         *       "code": "BAD_GATEWAY"
          *     }
          */
         'application/json': components['schemas']['ErrorResponse'];
@@ -16872,6 +17046,83 @@ export interface operations {
       500: components['responses']['InternalError'];
     };
   };
+  listAgentWorkflowRuns: {
+    parameters: {
+      query?: {
+        /**
+         * @description A label selector to filter resources using Kubernetes label selector syntax.
+         *     Supports equality-based requirements: "key=value" (equality), "key!=value" (inequality).
+         *     Supports set-based requirements: "key in (val1,val2)" (value in set), "key notin (val1,val2)" (value not in set).
+         *     Supports existence checks: "key" (label exists), "!key" (label does not exist).
+         *     Multiple requirements are comma-separated and ANDed together.
+         */
+        labelSelector?: components['parameters']['LabelSelectorParam'];
+        /** @description Maximum number of items to return per page */
+        limit?: components['parameters']['LimitParam'];
+        /**
+         * @description Opaque pagination cursor from a previous response.
+         *     Pass the `nextCursor` value from pagination metadata to fetch the next page.
+         */
+        cursor?: components['parameters']['CursorParam'];
+      };
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent name */
+        agentName: components['parameters']['AgentNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description List of workflow runs */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkflowRunList'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  createAgentWorkflowRun: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent name */
+        agentName: components['parameters']['AgentNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Workflow run created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkflowRun'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      422: components['responses']['UnprocessableContent'];
+      500: components['responses']['InternalError'];
+    };
+  };
   listAgentReleases: {
     parameters: {
       query?: {
@@ -17111,6 +17362,176 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       500: components['responses']['InternalError'];
+    };
+  };
+  getAgentReleaseBindingK8sResourceTree: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent release binding name */
+        agentReleaseBindingName: components['parameters']['AgentReleaseBindingNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description K8s resource tree */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['K8sResourceTreeResponse'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAgentReleaseBindingK8sResourceEvents: {
+    parameters: {
+      query: {
+        /** @description API group of the resource (empty string or omitted for core resources) */
+        group?: string;
+        /** @description API version of the resource (e.g. v1) */
+        version: string;
+        /** @description Kind of the resource */
+        kind: string;
+        /** @description Name of the resource */
+        name: string;
+      };
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent release binding name */
+        agentReleaseBindingName: components['parameters']['AgentReleaseBindingNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Resource events */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResourceEventsResponse'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAgentReleaseBindingK8sResourceLogs: {
+    parameters: {
+      query: {
+        /** @description Name of the pod */
+        podName: string;
+        /** @description Name of the container to fetch logs from. If omitted, logs from all containers in the pod are returned, with each entry tagged by container. */
+        container?: string;
+        /** @description Number of seconds since which to show logs */
+        sinceSeconds?: number;
+      };
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent release binding name */
+        agentReleaseBindingName: components['parameters']['AgentReleaseBindingNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pod logs */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResourcePodLogsResponse'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAgentReleaseBindingAgentCard: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent release binding name */
+        agentReleaseBindingName: components['parameters']['AgentReleaseBindingNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The A2A agent card */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['A2AAgentCard'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      502: components['responses']['BadGateway'];
+    };
+  };
+  invokeAgentReleaseBinding: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Namespace name */
+        namespaceName: components['parameters']['NamespaceNameParam'];
+        /** @description Agent release binding name */
+        agentReleaseBindingName: components['parameters']['AgentReleaseBindingNameParam'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['A2AJSONRPCRequest'];
+      };
+    };
+    responses: {
+      /** @description The JSON-RPC response of the agent */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['A2AJSONRPCResponse'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      502: components['responses']['BadGateway'];
     };
   };
   listDeploymentPipelines: {
