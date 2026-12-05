@@ -61,6 +61,7 @@ import type {
   EndpointEnvironment,
   EndpointReleaseResponse,
   AgentDeployEnvironment,
+  ReleaseBindingKind,
   ResourceTypeOutput,
 } from './OpenChoreoClientApi';
 import type { Environment } from '../components/RuntimeLogs/types';
@@ -333,6 +334,16 @@ function extractAgentDeployTarget(
     );
   }
   return { agentName, projectName, namespaceName };
+}
+
+/**
+ * The `bindingKind` query parameter of the resource tree routes, left out for
+ * a ReleaseBinding, which they read by default.
+ */
+function bindingKindParam(
+  bindingKind?: ReleaseBindingKind,
+): Record<string, string> {
+  return bindingKind && bindingKind !== 'ReleaseBinding' ? { bindingKind } : {};
 }
 
 interface ProjectEntityMetadata {
@@ -1160,11 +1171,13 @@ export class OpenChoreoClient implements OpenChoreoClientApi {
   async fetchResourceTree(
     namespaceName: string,
     releaseBindingName: string,
+    bindingKind?: ReleaseBindingKind,
   ): Promise<any> {
     return this.apiFetch(API_ENDPOINTS.RESOURCE_TREE, {
       params: {
         namespaceName,
         releaseBindingName,
+        ...bindingKindParam(bindingKind),
       },
     });
   }
@@ -1178,6 +1191,7 @@ export class OpenChoreoClient implements OpenChoreoClientApi {
       kind: string;
       name: string;
     },
+    bindingKind?: ReleaseBindingKind,
   ): Promise<ResourceEventsResponse> {
     return this.apiFetch<ResourceEventsResponse>(
       API_ENDPOINTS.RESOURCE_EVENTS,
@@ -1185,6 +1199,7 @@ export class OpenChoreoClient implements OpenChoreoClientApi {
         params: {
           namespaceName,
           releaseBindingName,
+          ...bindingKindParam(bindingKind),
           group: resourceParams.group,
           version: resourceParams.version,
           kind: resourceParams.kind,
@@ -1201,10 +1216,12 @@ export class OpenChoreoClient implements OpenChoreoClientApi {
       podName: string;
       sinceSeconds?: number;
     },
+    bindingKind?: ReleaseBindingKind,
   ): Promise<PodLogsResponse> {
     const queryParams: Record<string, string> = {
       namespaceName,
       releaseBindingName,
+      ...bindingKindParam(bindingKind),
       podName: params.podName,
     };
     if (params.sinceSeconds !== undefined) {

@@ -118,6 +118,19 @@ describe('ReleaseBindingDetailTabs', () => {
       render(<ReleaseBindingDetailTabs releaseBindingData={newApiBinding} />);
 
       expect(screen.getByText('new-release')).toBeInTheDocument();
+      expect(screen.getByText('Component Release')).toBeInTheDocument();
+    });
+
+    it('names the release of an agent binding an agent release', () => {
+      render(
+        <ReleaseBindingDetailTabs
+          releaseBindingData={newApiBinding}
+          bindingKind="AgentReleaseBinding"
+        />,
+      );
+
+      expect(screen.getByText('Agent Release')).toBeInTheDocument();
+      expect(screen.getByText('new-release')).toBeInTheDocument();
     });
 
     it('reads environment from spec', () => {

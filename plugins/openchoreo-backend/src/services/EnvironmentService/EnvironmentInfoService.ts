@@ -65,6 +65,31 @@ type NewAgent = OpenChoreoComponents['schemas']['Agent'];
 type OpenChoreoApiClient = ReturnType<typeof createOpenChoreoApiClient>;
 
 /**
+ * The kinds of binding whose deployed objects the resource tree, events and
+ * pod logs routes read: a Component's ReleaseBinding and an Agent's
+ * AgentReleaseBinding.
+ */
+export const RESOURCE_TREE_BINDING_KINDS = [
+  'ReleaseBinding',
+  'AgentReleaseBinding',
+] as const;
+
+export type ResourceTreeBindingKind =
+  (typeof RESOURCE_TREE_BINDING_KINDS)[number];
+
+/** Names a binding for log lines, such as "agent release binding x". */
+function describeBinding(request: {
+  releaseBindingName: string;
+  bindingKind?: ResourceTreeBindingKind;
+}): string {
+  const kind =
+    request.bindingKind === 'AgentReleaseBinding'
+      ? 'agent release binding'
+      : 'release binding';
+  return `${kind} ${request.releaseBindingName}`;
+}
+
+/**
  * Thrown when the deployment pipeline that governs a component/project/resource
  * cannot be resolved (the owning project has no `deploymentPipelineRef`, or the
  * referenced pipeline could not be fetched). Deployment views must surface this
@@ -4302,24 +4327,23 @@ export class EnvironmentInfoService implements EnvironmentService {
   }
 
   /**
-   * Fetches the resource tree for a specific release binding.
-   * Returns hierarchical resource data grouped by releases for tree visualization.
-   *
-   * @param {Object} request - The request parameters
-   * @param {string} request.namespaceName - Name of the namespace
-   * @param {string} request.releaseBindingName - Name of the release binding
-   * @returns {Promise<any>} Resource tree data with releases and nodes
+   * Fetches the resource tree of a binding: the live Kubernetes objects its
+   * rendered release deployed, grouped by release, for the tree view. A
+   * ReleaseBinding and an AgentReleaseBinding share this, as the API answers
+   * the same for both.
    */
   async fetchResourceTree(
     request: {
       namespaceName: string;
       releaseBindingName: string;
+      bindingKind?: ResourceTreeBindingKind;
     },
     token?: string,
   ) {
     const startTime = Date.now();
+    const binding = describeBinding(request);
     this.logger.debug(
-      `Fetching resource tree for release binding ${request.releaseBindingName} in namespace ${request.namespaceName}`,
+      `Fetching resource tree for ${binding} in namespace ${request.namespaceName}`,
     );
 
     try {
@@ -4329,40 +4353,53 @@ export class EnvironmentInfoService implements EnvironmentService {
         logger: this.logger,
       });
 
-      const { data, error, response } = await client.GET(
-        '/api/v1/namespaces/{namespaceName}/releasebindings/{releaseBindingName}/k8sresources/tree',
-        {
-          params: {
-            path: {
-              namespaceName: request.namespaceName,
-              releaseBindingName: request.releaseBindingName,
-            },
-          },
-        },
-      );
+      const { namespaceName, releaseBindingName: bindingName } = request;
+      const result =
+        request.bindingKind === 'AgentReleaseBinding'
+          ? await client.GET(
+              '/api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}/k8sresources/tree',
+              {
+                params: {
+                  path: {
+                    namespaceName,
+                    agentReleaseBindingName: bindingName,
+                  },
+                },
+              },
+            )
+          : await client.GET(
+              '/api/v1/namespaces/{namespaceName}/releasebindings/{releaseBindingName}/k8sresources/tree',
+              {
+                params: {
+                  path: { namespaceName, releaseBindingName: bindingName },
+                },
+              },
+            );
 
-      assertApiResponse({ data, error, response }, 'fetch resource tree');
+      assertApiResponse(result, 'fetch resource tree');
 
       const totalTime = Date.now() - startTime;
       this.logger.debug(
-        `Resource tree fetched for release binding ${request.releaseBindingName}: Total: ${totalTime}ms`,
+        `Resource tree fetched for ${binding}: Total: ${totalTime}ms`,
       );
 
-      return data;
+      return result.data;
     } catch (error: unknown) {
       const totalTime = Date.now() - startTime;
       this.logger.error(
-        `Error fetching resource tree for release binding ${request.releaseBindingName} (${totalTime}ms):`,
+        `Error fetching resource tree for ${binding} (${totalTime}ms):`,
         error as Error,
       );
       throw error;
     }
   }
 
+  /** Fetches the Kubernetes events of one object in a binding's tree. */
   async fetchResourceEvents(
     request: {
       namespaceName: string;
       releaseBindingName: string;
+      bindingKind?: ResourceTreeBindingKind;
       group: string;
       version: string;
       kind: string;
@@ -4371,8 +4408,9 @@ export class EnvironmentInfoService implements EnvironmentService {
     token?: string,
   ) {
     const startTime = Date.now();
+    const binding = describeBinding(request);
     this.logger.debug(
-      `Fetching resource events for ${request.kind}/${request.name} in release binding ${request.releaseBindingName}`,
+      `Fetching resource events for ${request.kind}/${request.name} in ${binding}`,
     );
 
     try {
@@ -4382,55 +4420,69 @@ export class EnvironmentInfoService implements EnvironmentService {
         logger: this.logger,
       });
 
-      const { data, error, response } = await client.GET(
-        '/api/v1/namespaces/{namespaceName}/releasebindings/{releaseBindingName}/k8sresources/events',
-        {
-          params: {
-            path: {
-              namespaceName: request.namespaceName,
-              releaseBindingName: request.releaseBindingName,
-            },
-            query: {
-              ...(request.group ? { group: request.group } : {}),
-              version: request.version,
-              kind: request.kind,
-              name: request.name,
-            },
-          },
-        },
-      );
+      const { namespaceName, releaseBindingName: bindingName } = request;
+      const query = {
+        ...(request.group ? { group: request.group } : {}),
+        version: request.version,
+        kind: request.kind,
+        name: request.name,
+      };
+      const result =
+        request.bindingKind === 'AgentReleaseBinding'
+          ? await client.GET(
+              '/api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}/k8sresources/events',
+              {
+                params: {
+                  path: {
+                    namespaceName,
+                    agentReleaseBindingName: bindingName,
+                  },
+                  query,
+                },
+              },
+            )
+          : await client.GET(
+              '/api/v1/namespaces/{namespaceName}/releasebindings/{releaseBindingName}/k8sresources/events',
+              {
+                params: {
+                  path: { namespaceName, releaseBindingName: bindingName },
+                  query,
+                },
+              },
+            );
 
-      assertApiResponse({ data, error, response }, 'fetch resource events');
+      assertApiResponse(result, 'fetch resource events');
 
       const totalTime = Date.now() - startTime;
       this.logger.debug(
-        `Resource events fetched for ${request.kind}/${request.name} in release binding ${request.releaseBindingName}: Total: ${totalTime}ms`,
+        `Resource events fetched for ${request.kind}/${request.name} in ${binding}: Total: ${totalTime}ms`,
       );
 
-      return data;
+      return result.data;
     } catch (error: unknown) {
       const totalTime = Date.now() - startTime;
       this.logger.error(
-        `Error fetching resource events for ${request.kind}/${request.name} in release binding ${request.releaseBindingName} (${totalTime}ms):`,
+        `Error fetching resource events for ${request.kind}/${request.name} in ${binding} (${totalTime}ms):`,
         error as Error,
       );
       throw error;
     }
   }
 
+  /** Fetches the logs of a pod in a binding's tree. */
   async fetchPodLogs(
     request: {
       namespaceName: string;
       releaseBindingName: string;
+      bindingKind?: ResourceTreeBindingKind;
       podName: string;
       sinceSeconds?: number;
     },
     token?: string,
   ) {
     const startTime = Date.now();
-    this.logger.debug(
-      `Fetching pod logs for ${request.podName} in release binding ${request.releaseBindingName}`,
-    );
+    const binding = describeBinding(request);
+    this.logger.debug(`Fetching pod logs for ${request.podName} in ${binding}`);
 
     try {
       const client = createOpenChoreoApiClient({
@@ -4439,34 +4491,47 @@ export class EnvironmentInfoService implements EnvironmentService {
         logger: this.logger,
       });
 
-      const { data, error, response } = await client.GET(
-        '/api/v1/namespaces/{namespaceName}/releasebindings/{releaseBindingName}/k8sresources/logs',
-        {
-          params: {
-            path: {
-              namespaceName: request.namespaceName,
-              releaseBindingName: request.releaseBindingName,
-            },
-            query: {
-              podName: request.podName,
-              sinceSeconds: request.sinceSeconds,
-            },
-          },
-        },
-      );
+      const { namespaceName, releaseBindingName: bindingName } = request;
+      const query = {
+        podName: request.podName,
+        sinceSeconds: request.sinceSeconds,
+      };
+      const result =
+        request.bindingKind === 'AgentReleaseBinding'
+          ? await client.GET(
+              '/api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}/k8sresources/logs',
+              {
+                params: {
+                  path: {
+                    namespaceName,
+                    agentReleaseBindingName: bindingName,
+                  },
+                  query,
+                },
+              },
+            )
+          : await client.GET(
+              '/api/v1/namespaces/{namespaceName}/releasebindings/{releaseBindingName}/k8sresources/logs',
+              {
+                params: {
+                  path: { namespaceName, releaseBindingName: bindingName },
+                  query,
+                },
+              },
+            );
 
-      assertApiResponse({ data, error, response }, 'fetch pod logs');
+      assertApiResponse(result, 'fetch pod logs');
 
       const totalTime = Date.now() - startTime;
       this.logger.debug(
-        `Pod logs fetched for ${request.podName} in release binding ${request.releaseBindingName}: Total: ${totalTime}ms`,
+        `Pod logs fetched for ${request.podName} in ${binding}: Total: ${totalTime}ms`,
       );
 
-      return data;
+      return result.data;
     } catch (error: unknown) {
       const totalTime = Date.now() - startTime;
       this.logger.error(
-        `Error fetching pod logs for ${request.podName} in release binding ${request.releaseBindingName} (${totalTime}ms):`,
+        `Error fetching pod logs for ${request.podName} in ${binding} (${totalTime}ms):`,
         error as Error,
       );
       throw error;

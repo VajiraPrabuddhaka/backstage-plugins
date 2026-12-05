@@ -113,6 +113,18 @@ describe('buildTreeNodes', () => {
     expect(root!.parentIds).toEqual([]);
   });
 
+  it('names the root after the kind of binding the tree hangs from', () => {
+    const nodes = buildTreeNodes(
+      singleReleaseData,
+      { metadata: { name: 'billing-agent-development' } },
+      'AgentReleaseBinding',
+    );
+    const root = nodes.find(n => n.isRoot)!;
+
+    expect(root.kind).toBe('AgentReleaseBinding');
+    expect(root.name).toBe('billing-agent-development');
+  });
+
   it('creates intermediate RenderedRelease nodes per release', () => {
     const nodes = buildTreeNodes(singleReleaseData);
     const releaseNodes = nodes.filter(n => n.kind === 'RenderedRelease');

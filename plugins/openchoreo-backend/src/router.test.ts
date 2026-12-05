@@ -39,6 +39,9 @@ function createMockServices() {
       fetchAgentEnvironmentInfo: jest.fn(),
       updateAgentReleaseBinding: jest.fn(),
       deleteAgentReleaseBinding: jest.fn(),
+      fetchResourceTree: jest.fn(),
+      fetchResourceEvents: jest.fn(),
+      fetchPodLogs: jest.fn(),
       fetchProjectEnvironmentInfo: jest.fn(),
       fetchProjectReleaseBindings: jest.fn(),
       updateProjectReleaseBinding: jest.fn(),
@@ -1664,6 +1667,98 @@ describe('createRouter', () => {
         services.environmentInfoService.deleteAgentReleaseBinding,
       ).toHaveBeenCalledWith(
         { ...deployTarget, environment: 'staging' },
+        'mock-user-token',
+      );
+    });
+  });
+
+  describe('Resource tree routes', () => {
+    const agentBinding = {
+      namespaceName: 'default',
+      releaseBindingName: 'support-triage-development',
+    };
+
+    it('GET /resourcetree reads a ReleaseBinding unless told otherwise', async () => {
+      services.environmentInfoService.fetchResourceTree.mockResolvedValue({
+        renderedReleases: [],
+      });
+
+      await request(app).get('/resourcetree').query(agentBinding);
+      await request(app)
+        .get('/resourcetree')
+        .query({ ...agentBinding, bindingKind: 'AgentReleaseBinding' });
+
+      expect(
+        services.environmentInfoService.fetchResourceTree.mock.calls.map(
+          ([req]: any[]) => req.bindingKind,
+        ),
+      ).toEqual([undefined, 'AgentReleaseBinding']);
+      expect(
+        services.environmentInfoService.fetchResourceTree,
+      ).toHaveBeenLastCalledWith(
+        { ...agentBinding, bindingKind: 'AgentReleaseBinding' },
+        'mock-user-token',
+      );
+    });
+
+    it('GET /resourcetree refuses an unknown binding kind', async () => {
+      const response = await request(app)
+        .get('/resourcetree')
+        .query({ ...agentBinding, bindingKind: 'EndpointReleaseBinding' });
+
+      expect(response.status).toBe(400);
+      expect(
+        services.environmentInfoService.fetchResourceTree,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('GET /resource-events and /pod-logs pass the binding kind on', async () => {
+      services.environmentInfoService.fetchResourceEvents.mockResolvedValue({
+        events: [],
+      });
+      services.environmentInfoService.fetchPodLogs.mockResolvedValue({
+        logEntries: [],
+      });
+
+      await request(app)
+        .get('/resource-events')
+        .query({
+          ...agentBinding,
+          bindingKind: 'AgentReleaseBinding',
+          group: 'apps',
+          version: 'v1',
+          kind: 'Deployment',
+          name: 'support-triage',
+        });
+      await request(app)
+        .get('/pod-logs')
+        .query({
+          ...agentBinding,
+          bindingKind: 'AgentReleaseBinding',
+          podName: 'support-triage-abc',
+          sinceSeconds: '3600',
+        });
+
+      expect(
+        services.environmentInfoService.fetchResourceEvents,
+      ).toHaveBeenCalledWith(
+        {
+          ...agentBinding,
+          bindingKind: 'AgentReleaseBinding',
+          group: 'apps',
+          version: 'v1',
+          kind: 'Deployment',
+          name: 'support-triage',
+        },
+        'mock-user-token',
+      );
+      expect(services.environmentInfoService.fetchPodLogs).toHaveBeenCalledWith(
+        {
+          ...agentBinding,
+          bindingKind: 'AgentReleaseBinding',
+          podName: 'support-triage-abc',
+          sinceSeconds: 3600,
+        },
         'mock-user-token',
       );
     });

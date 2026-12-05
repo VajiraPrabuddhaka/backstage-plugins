@@ -19,6 +19,7 @@ import { useReleaseInfoStyles } from '../styles';
 import { formatTimestamp, getHealthChipClass } from '../utils';
 import { ResourcePodTerminalViewer } from './ResourcePodTerminalViewer';
 import type { ExecContext } from './treeTypes';
+import type { ReleaseBindingKind } from '../../../../api/OpenChoreoClientApi';
 
 /** Helper to extract a field from either flat (legacy) or nested (new API) format */
 function getBindingField(
@@ -66,11 +67,14 @@ interface ReleaseBindingDetailTabsProps {
    * binding to be healthy (a running pod exists) before offering it.
    */
   execContext?: ExecContext;
+  /** The kind of binding, which names the release it binds. */
+  bindingKind?: ReleaseBindingKind;
 }
 
 export const ReleaseBindingDetailTabs: FC<ReleaseBindingDetailTabsProps> = ({
   releaseBindingData,
   execContext,
+  bindingKind,
 }) => {
   const classes = useTreeStyles();
   const releaseClasses = useReleaseInfoStyles();
@@ -135,7 +139,9 @@ export const ReleaseBindingDetailTabs: FC<ReleaseBindingDetailTabsProps> = ({
             {releaseName && (
               <Box className={classes.drawerProperty}>
                 <Typography className={classes.drawerPropertyKey}>
-                  Component Release
+                  {bindingKind === 'AgentReleaseBinding'
+                    ? 'Agent Release'
+                    : 'Component Release'}
                 </Typography>
                 <Typography className={classes.drawerPropertyValue}>
                   {releaseName}

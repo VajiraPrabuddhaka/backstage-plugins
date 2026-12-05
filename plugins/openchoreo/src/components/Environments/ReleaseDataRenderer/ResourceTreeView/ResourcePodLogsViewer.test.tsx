@@ -16,13 +16,18 @@ const podNode = (name: string, containers: string[]) =>
     specObject: { spec: { containers: containers.map(c => ({ name: c })) } },
   } as unknown as LayoutNode);
 
-const renderViewer = (mockClient: MockOpenChoreoClient, node: LayoutNode) =>
+const renderViewer = (
+  mockClient: MockOpenChoreoClient,
+  node: LayoutNode,
+  bindingKind?: 'AgentReleaseBinding',
+) =>
   render(
     <TestApiProvider apis={[[openChoreoClientApiRef, mockClient]]}>
       <ResourcePodLogsViewer
         node={node}
         namespaceName="ns-1"
         releaseBindingName="rb-1"
+        bindingKind={bindingKind}
       />
     </TestApiProvider>,
   );
@@ -30,6 +35,29 @@ const renderViewer = (mockClient: MockOpenChoreoClient, node: LayoutNode) =>
 const podLogs = (entries: PodLogEntry[]) => ({ logEntries: entries });
 
 describe('ResourcePodLogsViewer', () => {
+  it('reads the logs of a pod of an agent binding through its routes', async () => {
+    const mockClient = createMockOpenChoreoClient();
+    mockClient.fetchPodLogs.mockResolvedValue(
+      podLogs([
+        {
+          timestamp: '2026-01-01T00:00:00Z',
+          log: 'agent up',
+          container: 'main',
+        },
+      ]),
+    );
+
+    renderViewer(mockClient, podNode('pod-1', ['main']), 'AgentReleaseBinding');
+
+    expect(await screen.findByText('agent up')).toBeInTheDocument();
+    expect(mockClient.fetchPodLogs).toHaveBeenCalledWith(
+      'ns-1',
+      'rb-1',
+      { podName: 'pod-1', sinceSeconds: 3600 },
+      'AgentReleaseBinding',
+    );
+  });
+
   it('shows a container dropdown and filters logs by container', async () => {
     const mockClient = createMockOpenChoreoClient();
     mockClient.fetchPodLogs.mockResolvedValue(

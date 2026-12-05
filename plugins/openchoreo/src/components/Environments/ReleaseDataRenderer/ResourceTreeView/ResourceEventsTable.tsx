@@ -13,7 +13,10 @@ import {
 import { makeStyles } from '@material-ui/core/styles';
 import { useApi } from '@backstage/core-plugin-api';
 import { openChoreoClientApiRef } from '../../../../api/OpenChoreoClientApi';
-import type { ResourceEvent } from '../../../../api/OpenChoreoClientApi';
+import type {
+  ReleaseBindingKind,
+  ResourceEvent,
+} from '../../../../api/OpenChoreoClientApi';
 import type { LayoutNode } from './treeTypes';
 import { useTreeStyles } from './treeStyles';
 
@@ -21,6 +24,7 @@ interface ResourceEventsTableProps {
   node: LayoutNode;
   namespaceName: string;
   releaseBindingName: string;
+  bindingKind?: ReleaseBindingKind;
   refreshKey?: number;
 }
 
@@ -80,6 +84,7 @@ export const ResourceEventsTable: FC<ResourceEventsTableProps> = ({
   node,
   namespaceName,
   releaseBindingName,
+  bindingKind,
   refreshKey,
 }) => {
   const treeClasses = useTreeStyles();
@@ -107,6 +112,7 @@ export const ResourceEventsTable: FC<ResourceEventsTableProps> = ({
             kind: node.kind,
             name: node.name,
           },
+          bindingKind,
         );
 
         if (!cancelled) {
@@ -140,6 +146,7 @@ export const ResourceEventsTable: FC<ResourceEventsTableProps> = ({
     client,
     namespaceName,
     releaseBindingName,
+    bindingKind,
     node.kind,
     node.name,
     node.group,

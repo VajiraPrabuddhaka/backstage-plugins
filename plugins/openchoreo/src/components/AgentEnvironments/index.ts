@@ -1,8 +1,5 @@
 export { AgentEnvironments } from './AgentEnvironments';
-export {
-  agentEnvironmentsQueryKey,
-  agentReleasesQueryKey,
-} from './AgentEnvironmentsList';
+export { agentEnvironmentsQueryKey, agentReleasesQueryKey } from './queryKeys';
 export { AgentReleaseDiffView } from './AgentReleaseDiffView';
 export { diffAgentReleases, diffLines } from './agentReleaseDiff';
 export {

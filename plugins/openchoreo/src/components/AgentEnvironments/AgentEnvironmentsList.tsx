@@ -5,9 +5,12 @@ import { Box } from '@material-ui/core';
 import { useApi } from '@backstage/core-plugin-api';
 import { useEntity } from '@backstage/plugin-catalog-react';
 import { stringifyEntityRef } from '@backstage/catalog-model';
+import { useNavigate } from 'react-router-dom';
 import {
+  buildReleaseDetailsPath,
   ForbiddenState,
   MINI_ENV_NODE_HEIGHT,
+  useEntityPagePath,
   useOpenChoreoMutation,
   useOpenChoreoQuery,
 } from '@openchoreo/backstage-plugin-react';
@@ -34,6 +37,7 @@ import { AgentMiniEnvironmentNode } from './AgentMiniEnvironmentNode';
 import { AgentRemoveDeploymentDialog } from './AgentRemoveDeploymentDialog';
 import { AgentReleasesDialog } from './AgentReleasesDialog';
 import { AgentSetupCard, AgentSetupDetailPane } from './AgentSetup';
+import { agentEnvironmentsQueryKey, agentReleasesQueryKey } from './queryKeys';
 import {
   computeAgentReleaseDrift,
   envResourceName,
@@ -68,13 +72,6 @@ function hasSettled(
   if (Date.now() - entry.since > SETTLING_TIMEOUT_MS) return true;
   return (env?.binding?.status?.observedGeneration ?? 0) > entry.observedBefore;
 }
-
-/** Query keys of the agent's deploy state, shared with the Overview cards. */
-export const agentEnvironmentsQueryKey = (ref: string) => [
-  'agent-environment-info',
-  ref,
-];
-export const agentReleasesQueryKey = (ref: string) => ['agent-releases', ref];
 
 function successMessage(
   verb: AgentDeployVerb,
@@ -379,6 +376,20 @@ export const AgentEnvironmentsList = () => {
     setReleasesDialog({ open: true, options: options ?? {} });
   }, []);
 
+  const navigate = useNavigate();
+  const pagePath = useEntityPagePath(entity);
+  const handleOpenRuntime = useCallback(
+    (env: AgentDeployEnvironment) => {
+      navigate(
+        buildReleaseDetailsPath(
+          `${pagePath}/environments`,
+          envResourceName(env),
+        ),
+      );
+    },
+    [navigate, pagePath],
+  );
+
   const autoDeploy = agent?.spec?.autoDeploy ?? false;
   const contextValue = useMemo(
     () => ({
@@ -392,6 +403,7 @@ export const AgentEnvironmentsList = () => {
       onDeploy: handleDeploy,
       onUndeployRequest: handleUndeployRequest,
       onOpenReleases: handleOpenReleases,
+      onOpenRuntime: handleOpenRuntime,
     }),
     [
       envs,
@@ -404,6 +416,7 @@ export const AgentEnvironmentsList = () => {
       handleDeploy,
       handleUndeployRequest,
       handleOpenReleases,
+      handleOpenRuntime,
     ],
   );
 

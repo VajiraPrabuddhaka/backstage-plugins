@@ -7,7 +7,11 @@ import {
 } from '@backstage/errors';
 import express from 'express';
 import Router from 'express-promise-router';
-import { EnvironmentInfoService } from './services/EnvironmentService/EnvironmentInfoService';
+import {
+  EnvironmentInfoService,
+  RESOURCE_TREE_BINDING_KINDS,
+  type ResourceTreeBindingKind,
+} from './services/EnvironmentService/EnvironmentInfoService';
 import { ComponentEndpointFollowService } from './services/EnvironmentService/ComponentEndpointFollowService';
 import { BuildInfoService } from './services/BuildService/BuildInfoService';
 import {
@@ -2256,6 +2260,24 @@ export async function createRouter({
     );
   });
 
+  // The resource tree, events and pod logs of a binding. bindingKind picks
+  // a Component's ReleaseBinding (the default) or an Agent's
+  // AgentReleaseBinding, which share these routes.
+  const bindingKindQuery = (
+    value: unknown,
+  ): ResourceTreeBindingKind | undefined => {
+    if (value === undefined || value === '') return undefined;
+    if (
+      typeof value === 'string' &&
+      (RESOURCE_TREE_BINDING_KINDS as readonly string[]).includes(value)
+    ) {
+      return value as ResourceTreeBindingKind;
+    }
+    throw new InputError(
+      `bindingKind must be one of ${RESOURCE_TREE_BINDING_KINDS.join(', ')}`,
+    );
+  };
+
   router.get('/resourcetree', async (req, res) => {
     const { namespaceName, releaseBindingName } = req.query;
 
@@ -2272,6 +2294,7 @@ export async function createRouter({
         {
           namespaceName: namespaceName as string,
           releaseBindingName: releaseBindingName as string,
+          bindingKind: bindingKindQuery(req.query.bindingKind),
         },
         userToken,
       ),
@@ -2303,6 +2326,7 @@ export async function createRouter({
         {
           namespaceName: namespaceName as string,
           releaseBindingName: releaseBindingName as string,
+          bindingKind: bindingKindQuery(req.query.bindingKind),
           group: group as string,
           version: version as string,
           kind: kind as string,
@@ -2335,6 +2359,7 @@ export async function createRouter({
         {
           namespaceName: namespaceName as string,
           releaseBindingName: releaseBindingName as string,
+          bindingKind: bindingKindQuery(req.query.bindingKind),
           podName: podName as string,
           sinceSeconds: sinceSecondsValue,
         },

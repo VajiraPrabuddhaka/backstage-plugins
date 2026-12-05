@@ -16,6 +16,7 @@ import { ResourcePodLogsViewer } from './ResourcePodLogsViewer';
 import { ResourcePodTerminalViewer } from './ResourcePodTerminalViewer';
 import { getPodContainerNames } from './podUtils';
 import type { ExecContext, LayoutNode } from './treeTypes';
+import type { ReleaseBindingKind } from '../../../../api/OpenChoreoClientApi';
 
 const LOGGABLE_KINDS = new Set(['Pod']);
 const EXECUTABLE_KINDS = new Set(['Pod']);
@@ -45,6 +46,8 @@ interface ResourceDetailTabsProps {
   releaseBindingName: string;
   /** Present when exec is available (component/env context resolved). */
   execContext?: ExecContext;
+  /** The kind of binding the object belongs to. */
+  bindingKind?: ReleaseBindingKind;
 }
 
 export const ResourceDetailTabs: FC<ResourceDetailTabsProps> = ({
@@ -52,6 +55,7 @@ export const ResourceDetailTabs: FC<ResourceDetailTabsProps> = ({
   namespaceName,
   releaseBindingName,
   execContext,
+  bindingKind,
 }) => {
   const classes = useTreeStyles();
   const [activeTab, setActiveTab] = useState(0);
@@ -103,6 +107,7 @@ export const ResourceDetailTabs: FC<ResourceDetailTabsProps> = ({
             node={node}
             namespaceName={namespaceName}
             releaseBindingName={releaseBindingName}
+            bindingKind={bindingKind}
             refreshKey={refreshKey}
           />
         )}
@@ -112,6 +117,7 @@ export const ResourceDetailTabs: FC<ResourceDetailTabsProps> = ({
             node={node}
             namespaceName={namespaceName}
             releaseBindingName={releaseBindingName}
+            bindingKind={bindingKind}
             refreshKey={refreshKey}
           />
         )}

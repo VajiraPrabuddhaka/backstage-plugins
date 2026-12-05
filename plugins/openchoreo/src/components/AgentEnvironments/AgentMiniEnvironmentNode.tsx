@@ -16,6 +16,7 @@ import {
 } from '@material-ui/core';
 import ArrowDropDownIcon from '@material-ui/icons/ArrowDropDown';
 import CloudIcon from '@material-ui/icons/Cloud';
+import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
 import HistoryIcon from '@material-ui/icons/History';
 import MoreVertIcon from '@material-ui/icons/MoreVert';
 import RefreshIcon from '@material-ui/icons/Refresh';
@@ -110,6 +111,7 @@ export const AgentMiniEnvironmentNode = ({
     refetch,
     onDeploy,
     onOpenReleases,
+    onOpenRuntime,
     driftByEnv,
   } = context;
   const locked = autoDeployLock(context, env);
@@ -360,6 +362,19 @@ export const AgentMiniEnvironmentNode = ({
         >
           <ViewListOutlinedIcon fontSize="small" style={{ marginRight: 8 }} />
           Browse releases
+        </MenuItem>
+        <MenuItem
+          disabled={!hasBinding}
+          onClick={() => {
+            closeMenu();
+            onOpenRuntime(env);
+          }}
+        >
+          <DescriptionOutlinedIcon
+            fontSize="small"
+            style={{ marginRight: 8 }}
+          />
+          View K8s artifacts
         </MenuItem>
         <Divider />
         <Tooltip

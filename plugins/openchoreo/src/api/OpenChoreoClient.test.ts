@@ -596,6 +596,37 @@ describe('OpenChoreoClient — agents', () => {
     });
   });
 
+  it('reads the resource tree, events and pod logs of an agent binding', async () => {
+    fetchMock.mockImplementation(async () => makeJsonResponse({}));
+
+    await client.fetchResourceTree(
+      'default',
+      'support-triage-development',
+      'AgentReleaseBinding',
+    );
+    await client.fetchResourceEvents(
+      'default',
+      'support-triage-development',
+      { group: '', version: 'v1', kind: 'Pod', name: 'p' },
+      'AgentReleaseBinding',
+    );
+    await client.fetchPodLogs(
+      'default',
+      'support-triage-development',
+      { podName: 'p' },
+      'AgentReleaseBinding',
+    );
+    // A Component's ReleaseBinding is the default, left out of the query.
+    await client.fetchResourceTree('default', 'greeter-development');
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      `${BASE_URL}/resourcetree?namespaceName=default&releaseBindingName=support-triage-development&bindingKind=AgentReleaseBinding`,
+      `${BASE_URL}/resource-events?namespaceName=default&releaseBindingName=support-triage-development&bindingKind=AgentReleaseBinding&group=&version=v1&kind=Pod&name=p`,
+      `${BASE_URL}/pod-logs?namespaceName=default&releaseBindingName=support-triage-development&bindingKind=AgentReleaseBinding&podName=p`,
+      `${BASE_URL}/resourcetree?namespaceName=default&releaseBindingName=greeter-development`,
+    ]);
+  });
+
   it('turns auto deploy of the agent on or off', async () => {
     fetchMock.mockResolvedValueOnce(makeJsonResponse({}));
 

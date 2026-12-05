@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { EntityProvider } from '@backstage/plugin-catalog-react';
 import type { Entity } from '@backstage/catalog-model';
 import { ResponseError } from '@backstage/errors';
@@ -202,6 +202,10 @@ function mockClient(
   };
 }
 
+function LocationProbe() {
+  return <div data-testid="location">{useLocation().pathname}</div>;
+}
+
 function renderList(client: ReturnType<typeof mockClient>) {
   const Wrapper = createQueryWrapper([[openChoreoClientApiRef, client]]);
   return render(
@@ -209,6 +213,7 @@ function renderList(client: ReturnType<typeof mockClient>) {
       <Wrapper>
         <EntityProvider entity={ENTITY}>
           <AgentEnvironmentsList />
+          <LocationProbe />
         </EntityProvider>
       </Wrapper>
     </MemoryRouter>,
@@ -255,6 +260,18 @@ describe('AgentEnvironmentsList', () => {
     expect(
       screen.getByText('http://support-triage.dp-dev.svc.cluster.local:8001'),
     ).toBeInTheDocument();
+  });
+
+  it('opens the runtime of the agent in an environment', async () => {
+    renderList(mockClient([devEnv(), stagingEnv()]));
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: /View K8s Artifacts/ }),
+    );
+
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/catalog/default/agent/support-triage/environments/release/development',
+    );
   });
 
   it('promotes the release of an environment to the next one', async () => {

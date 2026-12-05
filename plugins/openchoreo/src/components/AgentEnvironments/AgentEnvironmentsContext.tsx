@@ -52,6 +52,11 @@ export interface AgentEnvironmentsContextValue {
   ) => Promise<boolean>;
   onUndeployRequest: (environment: string) => void;
   onOpenReleases: (options?: OpenReleasesOptions) => void;
+  /**
+   * Opens the runtime of the agent in an environment: the resource tree,
+   * events and pod logs of its binding.
+   */
+  onOpenRuntime: (env: AgentDeployEnvironment) => void;
 }
 
 const AgentEnvironmentsContext =

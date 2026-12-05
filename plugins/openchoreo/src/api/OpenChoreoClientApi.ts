@@ -271,6 +271,13 @@ export interface EndpointEnvironment {
 }
 
 /**
+ * The kind of binding a resource tree hangs from: a Component's
+ * ReleaseBinding, or an Agent's AgentReleaseBinding. The two share the
+ * tree, events and pod logs views.
+ */
+export type ReleaseBindingKind = 'ReleaseBinding' | 'AgentReleaseBinding';
+
+/**
  * Per-environment view of an Agent. One entry per environment in the
  * project's deployment pipeline, including environments with no binding (so
  * the UI can offer to deploy there). Matches the backend
@@ -1154,13 +1161,17 @@ export interface OpenChoreoClientApi {
     releaseLine?: string,
   ): Promise<any>;
 
-  /** Fetch resource tree for a specific release binding */
+  /**
+   * Fetch the resource tree of a binding: a Component's ReleaseBinding, or
+   * with `bindingKind` an Agent's AgentReleaseBinding.
+   */
   fetchResourceTree(
     namespaceName: string,
     releaseBindingName: string,
+    bindingKind?: ReleaseBindingKind,
   ): Promise<any>;
 
-  /** Fetch Kubernetes events for a specific resource */
+  /** Fetch Kubernetes events for a specific resource in a binding's tree */
   fetchResourceEvents(
     namespaceName: string,
     releaseBindingName: string,
@@ -1170,9 +1181,10 @@ export interface OpenChoreoClientApi {
       kind: string;
       name: string;
     },
+    bindingKind?: ReleaseBindingKind,
   ): Promise<ResourceEventsResponse>;
 
-  /** Fetch pod logs for a specific pod resource */
+  /** Fetch pod logs for a specific pod in a binding's tree */
   fetchPodLogs(
     namespaceName: string,
     releaseBindingName: string,
@@ -1180,6 +1192,7 @@ export interface OpenChoreoClientApi {
       podName: string;
       sinceSeconds?: number;
     },
+    bindingKind?: ReleaseBindingKind,
   ): Promise<PodLogsResponse>;
 
   // === Workload Operations ===

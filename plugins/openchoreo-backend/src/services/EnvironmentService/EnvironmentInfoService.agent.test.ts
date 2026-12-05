@@ -262,6 +262,87 @@ describe('EnvironmentInfoService agent bindings', () => {
     });
   });
 
+  describe('the resource tree of an agent binding', () => {
+    const request = {
+      namespaceName: NS,
+      releaseBindingName: 'billing-agent-development',
+    };
+
+    it('reads the tree, events and logs of an AgentReleaseBinding', async () => {
+      mockGET.mockResolvedValue(createOkResponse({ renderedReleases: [] }));
+      const service = createService();
+
+      await service.fetchResourceTree(
+        { ...request, bindingKind: 'AgentReleaseBinding' },
+        'token',
+      );
+      await service.fetchResourceEvents(
+        {
+          ...request,
+          bindingKind: 'AgentReleaseBinding',
+          group: '',
+          version: 'v1',
+          kind: 'Pod',
+          name: 'billing-agent-abc',
+        },
+        'token',
+      );
+      await service.fetchPodLogs(
+        {
+          ...request,
+          bindingKind: 'AgentReleaseBinding',
+          podName: 'billing-agent-abc',
+          sinceSeconds: 600,
+        },
+        'token',
+      );
+
+      const path = {
+        namespaceName: NS,
+        agentReleaseBindingName: 'billing-agent-development',
+      };
+      expect(mockGET.mock.calls).toEqual([
+        [`${BINDING}/k8sresources/tree`, { params: { path } }],
+        [
+          `${BINDING}/k8sresources/events`,
+          {
+            params: {
+              path,
+              query: { version: 'v1', kind: 'Pod', name: 'billing-agent-abc' },
+            },
+          },
+        ],
+        [
+          `${BINDING}/k8sresources/logs`,
+          {
+            params: {
+              path,
+              query: { podName: 'billing-agent-abc', sinceSeconds: 600 },
+            },
+          },
+        ],
+      ]);
+    });
+
+    it('reads a ReleaseBinding by default', async () => {
+      mockGET.mockResolvedValue(createOkResponse({ renderedReleases: [] }));
+
+      await createService().fetchResourceTree(request, 'token');
+
+      expect(mockGET).toHaveBeenCalledWith(
+        '/api/v1/namespaces/{namespaceName}/releasebindings/{releaseBindingName}/k8sresources/tree',
+        {
+          params: {
+            path: {
+              namespaceName: NS,
+              releaseBindingName: 'billing-agent-development',
+            },
+          },
+        },
+      );
+    });
+  });
+
   describe('fetchAgentEnvironmentInfo', () => {
     const baseRoutes = {
       '/api/v1/namespaces/{namespaceName}/environments': {

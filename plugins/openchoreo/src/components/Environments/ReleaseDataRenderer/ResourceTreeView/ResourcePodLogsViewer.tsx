@@ -11,7 +11,10 @@ import {
 import { makeStyles } from '@material-ui/core/styles';
 import { useApi } from '@backstage/core-plugin-api';
 import { openChoreoClientApiRef } from '../../../../api/OpenChoreoClientApi';
-import type { PodLogEntry } from '../../../../api/OpenChoreoClientApi';
+import type {
+  PodLogEntry,
+  ReleaseBindingKind,
+} from '../../../../api/OpenChoreoClientApi';
 import type { LayoutNode } from './treeTypes';
 import { getPodContainerNames } from './podUtils';
 import { useTreeStyles } from './treeStyles';
@@ -20,6 +23,7 @@ interface ResourcePodLogsViewerProps {
   node: LayoutNode;
   namespaceName: string;
   releaseBindingName: string;
+  bindingKind?: ReleaseBindingKind;
   refreshKey?: number;
 }
 
@@ -100,6 +104,7 @@ export const ResourcePodLogsViewer: FC<ResourcePodLogsViewerProps> = ({
   node,
   namespaceName,
   releaseBindingName,
+  bindingKind,
   refreshKey,
 }) => {
   const treeClasses = useTreeStyles();
@@ -165,6 +170,7 @@ export const ResourcePodLogsViewer: FC<ResourcePodLogsViewerProps> = ({
             podName: node.name,
             sinceSeconds: 3600,
           },
+          bindingKind,
         );
 
         if (!cancelled) {
@@ -187,7 +193,14 @@ export const ResourcePodLogsViewer: FC<ResourcePodLogsViewerProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [client, namespaceName, releaseBindingName, node.name, refreshKey]);
+  }, [
+    client,
+    namespaceName,
+    releaseBindingName,
+    bindingKind,
+    node.name,
+    refreshKey,
+  ]);
 
   useEffect(() => {
     setSelectedContainer(ALL_CONTAINERS);

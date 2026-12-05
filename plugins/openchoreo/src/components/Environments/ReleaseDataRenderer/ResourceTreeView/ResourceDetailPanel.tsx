@@ -16,6 +16,7 @@ import { useTreeStyles } from './treeStyles';
 import type { ExecContext, LayoutNode } from './treeTypes';
 import { getHealthChipClass } from '../utils';
 import { useReleaseInfoStyles } from '../styles';
+import type { ReleaseBindingKind } from '../../../../api/OpenChoreoClientApi';
 
 interface ResourceDetailPanelProps {
   node: LayoutNode | null;
@@ -30,6 +31,8 @@ interface ResourceDetailPanelProps {
    * falls back to the ReleaseBinding (root) drawer.
    */
   hasPodNode?: boolean;
+  /** The kind of binding the tree hangs from. */
+  bindingKind?: ReleaseBindingKind;
 }
 
 export const ResourceDetailPanel: FC<ResourceDetailPanelProps> = ({
@@ -40,6 +43,7 @@ export const ResourceDetailPanel: FC<ResourceDetailPanelProps> = ({
   releaseBindingName,
   execContext,
   hasPodNode,
+  bindingKind,
 }) => {
   const classes = useTreeStyles();
   const releaseClasses = useReleaseInfoStyles();
@@ -95,6 +99,7 @@ export const ResourceDetailPanel: FC<ResourceDetailPanelProps> = ({
           {node.isRoot && (
             <ReleaseBindingDetailTabs
               releaseBindingData={releaseBindingData}
+              bindingKind={bindingKind}
               // Fallback Terminal lives on the ReleaseBinding drawer only when
               // no Pod node is rendered in the tree (pod managed elsewhere).
               execContext={execContext && !hasPodNode ? execContext : undefined}
@@ -109,6 +114,7 @@ export const ResourceDetailPanel: FC<ResourceDetailPanelProps> = ({
               namespaceName={namespaceName}
               releaseBindingName={releaseBindingName}
               execContext={execContext}
+              bindingKind={bindingKind}
             />
           )}
         </Box>

@@ -11,13 +11,14 @@ import {
   Tooltip,
   Typography,
 } from '@material-ui/core';
-import { makeStyles } from '@material-ui/core/styles';
+import { makeStyles, useTheme } from '@material-ui/core/styles';
 import AllInboxOutlinedIcon from '@material-ui/icons/AllInboxOutlined';
 import CheckCircleOutlineIcon from '@material-ui/icons/CheckCircleOutline';
 import CloseIcon from '@material-ui/icons/Close';
 import CloudIcon from '@material-ui/icons/Cloud';
 import CompareArrowsIcon from '@material-ui/icons/CompareArrows';
 import DeleteOutlineIcon from '@material-ui/icons/DeleteOutline';
+import DescriptionOutlinedIcon from '@material-ui/icons/DescriptionOutlined';
 import ErrorOutlineIcon from '@material-ui/icons/ErrorOutline';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import FileCopyOutlinedIcon from '@material-ui/icons/FileCopyOutlined';
@@ -183,12 +184,21 @@ function AgentEnvironmentDetailContent({
     onDeploy,
     onUndeployRequest,
     onOpenReleases,
+    onOpenRuntime,
   } = context;
   const locked = autoDeployLock(context, env);
 
+  const theme = useTheme();
   const envName = envResourceName(env);
   const hasBinding = Boolean(env.bindingName);
   const badgeStatus = deriveAgentEnvBadgeStatus(env);
+  // The artifacts button takes the badge's color, as on the Component panel,
+  // and stays enabled: a failing environment is when its objects matter most.
+  let artifactsButtonColor = theme.palette.primary.main;
+  if (badgeStatus === 'failed') artifactsButtonColor = theme.palette.error.main;
+  if (badgeStatus === 'pending') {
+    artifactsButtonColor = theme.palette.warning.main;
+  }
   const drift = driftByEnv.get(env.name) ?? NO_AGENT_DRIFT;
   const updatePerm = useAgentReleaseBindingUpdatePermission(envName);
   const deletePerm = useAgentReleaseBindingDeletePermission(envName);
@@ -429,6 +439,25 @@ function AgentEnvironmentDetailContent({
                       View release diff
                     </Button>
                   )}
+                </Box>
+              )}
+              {release && (
+                <Box>
+                  <Tooltip title="View Kubernetes artifacts">
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<DescriptionOutlinedIcon fontSize="small" />}
+                      onClick={() => onOpenRuntime(env)}
+                      style={{
+                        textTransform: 'none',
+                        color: artifactsButtonColor,
+                        borderColor: artifactsButtonColor,
+                      }}
+                    >
+                      View K8s Artifacts
+                    </Button>
+                  </Tooltip>
                 </Box>
               )}
             </Box>

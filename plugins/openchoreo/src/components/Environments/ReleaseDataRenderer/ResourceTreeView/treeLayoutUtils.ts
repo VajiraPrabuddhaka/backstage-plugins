@@ -4,6 +4,7 @@ import type {
   ResourceTreeNode,
   HealthStatus,
 } from '../types';
+import type { ReleaseBindingKind } from '../../../../api/OpenChoreoClientApi';
 import type {
   TreeNode,
   LayoutNode,
@@ -50,6 +51,7 @@ function aggregateHealth(nodes: ResourceTreeNode[]): HealthStatus {
 export function buildTreeNodes(
   resourceTreeData: ResourceTreeData,
   releaseBindingData?: Record<string, unknown> | null,
+  bindingKind: ReleaseBindingKind = 'ReleaseBinding',
 ): TreeNode[] {
   const nodes: TreeNode[] = [];
 
@@ -92,11 +94,11 @@ export function buildTreeNodes(
     ((releaseBindingData?.metadata as Record<string, unknown>)
       ?.name as string) ??
     undefined;
-  const rootName = bindingName ?? 'ReleaseBinding';
+  const rootName = bindingName ?? bindingKind;
 
   nodes.push({
     id: ROOT_NODE_ID,
-    kind: 'ReleaseBinding',
+    kind: bindingKind,
     name: rootName,
     isRoot: true,
     healthStatus: rootHealth,
