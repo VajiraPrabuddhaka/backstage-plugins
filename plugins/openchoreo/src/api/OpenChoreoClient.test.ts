@@ -478,6 +478,81 @@ const PROJECT_ENTITY = {
   spec: {},
 };
 
+describe('OpenChoreoClient — agents', () => {
+  const fetchMock = jest.fn();
+  const discovery = { getBaseUrl: jest.fn().mockResolvedValue(BASE_URL) };
+  const fetchApi = { fetch: fetchMock };
+  let client: OpenChoreoClient;
+
+  const agentEntity = {
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'Agent',
+    metadata: {
+      name: 'support-triage',
+      namespace: 'default',
+      annotations: {
+        'openchoreo.io/namespace': 'default',
+        'openchoreo.io/project': 'support-desk',
+        'openchoreo.io/agent': 'support-triage',
+      },
+    },
+    spec: { type: 'support-desk-agent' },
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    discovery.getBaseUrl.mockResolvedValue(BASE_URL);
+    client = new OpenChoreoClient(discovery as any, fetchApi as any);
+  });
+
+  it('reads the agent and its bindings by namespace and agent name', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        makeJsonResponse({ metadata: { name: 'support-triage' } }),
+      )
+      .mockResolvedValueOnce(
+        makeJsonResponse({
+          items: [{ metadata: { name: 'support-triage-development' } }],
+        }),
+      );
+
+    const agent = await client.fetchAgent(agentEntity as any);
+    const bindings = await client.fetchAgentReleaseBindings(agentEntity as any);
+
+    expect(agent.metadata.name).toBe('support-triage');
+    expect(bindings.map(b => b.metadata.name)).toEqual([
+      'support-triage-development',
+    ]);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      `${BASE_URL}/agent?namespaceName=default&agentName=support-triage`,
+      `${BASE_URL}/agent-release-bindings?namespaceName=default&agentName=support-triage`,
+    ]);
+  });
+
+  it('reads the releases of the agent and one release by name', async () => {
+    fetchMock
+      .mockResolvedValueOnce(makeJsonResponse({ items: [] }))
+      .mockResolvedValueOnce(makeJsonResponse({ metadata: { name: 'r1' } }));
+
+    await expect(
+      client.fetchAgentReleases(agentEntity as any),
+    ).resolves.toEqual([]);
+    await client.fetchAgentRelease(agentEntity as any, 'r1');
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      `${BASE_URL}/agent-releases?namespaceName=default&agentName=support-triage`,
+      `${BASE_URL}/agent-release?namespaceName=default&releaseName=r1`,
+    ]);
+  });
+
+  it('refuses an entity without the agent annotations', async () => {
+    await expect(client.fetchAgent(BASE_ENTITY as any)).rejects.toThrow(
+      'Missing required OpenChoreo annotations on Agent entity',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('OpenChoreoClient — project environment info', () => {
   const fetchMock = jest.fn();
   const discovery = { getBaseUrl: jest.fn().mockResolvedValue(BASE_URL) };

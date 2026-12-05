@@ -1,6 +1,9 @@
 import { createApiRef } from '@backstage/core-plugin-api';
 import { Entity } from '@backstage/catalog-model';
 import type {
+  AgentReleaseBindingResource,
+  AgentReleaseResource,
+  AgentResource,
   WorkloadResource,
   ComponentRelease,
   ReleaseBindingCondition,
@@ -866,6 +869,28 @@ export interface OpenChoreoClientApi {
     entity: Entity,
     releaseName: string,
   ): Promise<EndpointReleaseResponse>;
+
+  // === Agent Operations ===
+
+  /** Fetch the Agent CR of an Agent entity, with its live spec and status. */
+  fetchAgent(entity: Entity): Promise<AgentResource>;
+
+  /** Fetch the AgentReleases of an Agent entity, newest first. */
+  fetchAgentReleases(entity: Entity): Promise<AgentReleaseResource[]>;
+
+  /** Fetch one AgentRelease of an Agent entity by name. */
+  fetchAgentRelease(
+    entity: Entity,
+    releaseName: string,
+  ): Promise<AgentReleaseResource>;
+
+  /**
+   * Fetch the AgentReleaseBindings of an Agent entity, one per environment
+   * the agent runs in, with how its connections resolved there.
+   */
+  fetchAgentReleaseBindings(
+    entity: Entity,
+  ): Promise<AgentReleaseBindingResource[]>;
 
   /**
    * Fetch the environmentConfigs schema from the EndpointType snapshot frozen

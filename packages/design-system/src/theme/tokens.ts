@@ -392,6 +392,9 @@ export const lightTokens: ThemeTokens = {
     group: { accent: '#6b7280', tint: '#f3f4f6' },
     user: { accent: '#6b7280', tint: '#f3f4f6' },
     resource: { accent: '#0e7490', tint: '#ecfeff' },
+    // Fuchsia, which no other kind uses, so agents stand out among the
+    // components they call (4.8:1 on white).
+    agent: { accent: '#c026d3', tint: '#fdf4ff' },
     domain: { accent: '#5568c4', tint: '#eef0fa' },
     environment: { accent: '#10b981', tint: '#ecfdf5' },
     dataplane: { accent: '#6b7280', tint: '#f3f4f6' },
@@ -632,6 +635,7 @@ export const darkTokens: ThemeTokens = {
     group: { accent: '#9ca3af', tint: '#1f2128' },
     user: { accent: '#9ca3af', tint: '#1f2128' },
     resource: { accent: '#22d3ee', tint: '#08323a' },
+    agent: { accent: '#e879f9', tint: '#2a1630' },
     domain: { accent: '#8fa0ea', tint: '#1a1d2e' },
     environment: { accent: '#34d399', tint: '#162a22' },
     dataplane: { accent: '#9ca3af', tint: '#1f2128' },

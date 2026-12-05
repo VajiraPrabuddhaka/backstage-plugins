@@ -92,6 +92,12 @@ function createMockServices() {
       fetchResourceRelease: jest.fn(),
       fetchResourceReleaseSchema: jest.fn(),
     },
+    agentInfoService: {
+      fetchAgent: jest.fn(),
+      fetchAgentReleases: jest.fn(),
+      fetchAgentRelease: jest.fn(),
+      fetchAgentReleaseBindings: jest.fn(),
+    },
     endpointInfoService: {
       fetchEndpointRelease: jest.fn(),
       fetchEndpointReleaseSchema: jest.fn(),
@@ -1472,6 +1478,81 @@ describe('createRouter', () => {
           ),
         }),
       });
+    });
+  });
+
+  describe('Agent routes', () => {
+    const agentQuery = {
+      namespaceName: 'default',
+      agentName: 'support-triage',
+    };
+
+    it('GET /agent forwards to the service with the user token', async () => {
+      const agent = { metadata: { name: 'support-triage' } };
+      services.agentInfoService.fetchAgent.mockResolvedValue(agent);
+
+      const response = await request(app).get('/agent').query(agentQuery);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual(agent);
+      expect(services.agentInfoService.fetchAgent).toHaveBeenCalledWith(
+        agentQuery,
+        'mock-user-token',
+      );
+    });
+
+    it('GET /agent requires the agent name', async () => {
+      const response = await request(app)
+        .get('/agent')
+        .query({ namespaceName: 'default' });
+
+      expect(response.status).toBe(400);
+      expect(services.agentInfoService.fetchAgent).not.toHaveBeenCalled();
+    });
+
+    it('GET /agent-releases and /agent-release-bindings wrap the items', async () => {
+      services.agentInfoService.fetchAgentReleases.mockResolvedValue([
+        { metadata: { name: 'support-triage-bcff8f7d8' } },
+      ]);
+      services.agentInfoService.fetchAgentReleaseBindings.mockResolvedValue([
+        { metadata: { name: 'support-triage-development' } },
+      ]);
+
+      const releases = await request(app)
+        .get('/agent-releases')
+        .query(agentQuery);
+      const bindings = await request(app)
+        .get('/agent-release-bindings')
+        .query(agentQuery);
+
+      expect(releases.body).toEqual({
+        items: [{ metadata: { name: 'support-triage-bcff8f7d8' } }],
+      });
+      expect(bindings.body).toEqual({
+        items: [{ metadata: { name: 'support-triage-development' } }],
+      });
+      expect(
+        services.agentInfoService.fetchAgentReleaseBindings,
+      ).toHaveBeenCalledWith(agentQuery, 'mock-user-token');
+    });
+
+    it('GET /agent-release reads a release by name', async () => {
+      services.agentInfoService.fetchAgentRelease.mockResolvedValue({});
+
+      const missing = await request(app)
+        .get('/agent-release')
+        .query({ namespaceName: 'default' });
+      const found = await request(app)
+        .get('/agent-release')
+        .query({ namespaceName: 'default', releaseName: 'r1' });
+
+      expect(missing.status).toBe(400);
+      expect(found.status).toBe(200);
+      expect(services.agentInfoService.fetchAgentRelease).toHaveBeenCalledWith(
+        'default',
+        'r1',
+        'mock-user-token',
+      );
     });
   });
 

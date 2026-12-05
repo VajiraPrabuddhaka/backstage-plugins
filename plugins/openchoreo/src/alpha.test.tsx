@@ -45,6 +45,12 @@ const ALPHA_EXTENSION_NAMES = [
   ['entity-card', 'endpoint-routing'],
   ['entity-card', 'endpoint-deployments'],
   ['entity-card', 'endpoint-api'],
+  // agent
+  ['entity-card', 'agent-summary'],
+  ['entity-card', 'agent-wiring'],
+  ['entity-card', 'agent-system-prompt'],
+  ['entity-card', 'agent-workspace'],
+  ['entity-card', 'agent-type-overview'],
   // environment
   ['entity-card', 'environment-status-summary'],
   ['entity-card', 'environment-promotion'],
@@ -120,6 +126,8 @@ const ALPHA_EXTENSION_NAMES = [
   ['entity-content-layout', 'domain-overview'],
   ['entity-content-layout', 'resource-overview'],
   ['entity-content-layout', 'endpoint-overview'],
+  ['entity-content-layout', 'agent-overview'],
+  ['entity-content-layout', 'agent-type-overview'],
   ['entity-content-layout', 'environment-overview'],
   ['entity-content-layout', 'dataplane-overview'],
   ['entity-content-layout', 'cluster-dataplane-overview'],

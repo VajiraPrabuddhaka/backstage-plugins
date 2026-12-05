@@ -5,6 +5,9 @@ import {
   CHOREO_ANNOTATIONS,
   isSameReleaseLine,
   toStoredReleaseLine,
+  type AgentReleaseBindingResource,
+  type AgentReleaseResource,
+  type AgentResource,
   type WorkloadResource,
   type ReleaseBindingCondition,
   type ReleaseLineSummary,
@@ -112,6 +115,10 @@ const API_ENDPOINTS = {
   UPDATE_ENDPOINT_RELEASE_BINDING: '/update-endpoint-release-binding',
   DELETE_ENDPOINT_RELEASE_BINDING: '/delete-endpoint-release-binding',
   ENDPOINT_RELEASE: '/endpoint-release',
+  AGENT: '/agent',
+  AGENT_RELEASES: '/agent-releases',
+  AGENT_RELEASE: '/agent-release',
+  AGENT_RELEASE_BINDINGS: '/agent-release-bindings',
   ENDPOINT_RELEASE_SCHEMA: '/endpoint-release-schema',
   ENDPOINT_BACKENDS: '/endpoint-backends',
   ENDPOINT_TYPE_SCHEMA: '/endpoint-type-schema',
@@ -284,6 +291,26 @@ function extractEndpointEntityMetadata(entity: Entity): EndpointEntityMetadata {
   }
 
   return { endpointName, projectName, namespaceName };
+}
+
+interface AgentEntityMetadata {
+  agentName: string;
+  namespaceName: string;
+}
+
+function extractAgentEntityMetadata(entity: Entity): AgentEntityMetadata {
+  const agentName = entity.metadata.annotations?.[CHOREO_ANNOTATIONS.AGENT];
+  const namespaceName =
+    entity.metadata.annotations?.[CHOREO_ANNOTATIONS.NAMESPACE];
+
+  if (!agentName || !namespaceName) {
+    throw new Error(
+      'Missing required OpenChoreo annotations on Agent entity. ' +
+        `Required: ${CHOREO_ANNOTATIONS.AGENT}, ${CHOREO_ANNOTATIONS.NAMESPACE}`,
+    );
+  }
+
+  return { agentName, namespaceName };
 }
 
 interface ProjectEntityMetadata {
@@ -696,6 +723,44 @@ export class OpenChoreoClient implements OpenChoreoClientApi {
       API_ENDPOINTS.ENDPOINT_RELEASE,
       { params: { namespaceName, releaseName } },
     );
+  }
+
+  async fetchAgent(entity: Entity): Promise<AgentResource> {
+    const { agentName, namespaceName } = extractAgentEntityMetadata(entity);
+    return this.apiFetch<AgentResource>(API_ENDPOINTS.AGENT, {
+      params: { namespaceName, agentName },
+    });
+  }
+
+  async fetchAgentReleases(entity: Entity): Promise<AgentReleaseResource[]> {
+    const { agentName, namespaceName } = extractAgentEntityMetadata(entity);
+    const { items } = await this.apiFetch<{ items: AgentReleaseResource[] }>(
+      API_ENDPOINTS.AGENT_RELEASES,
+      { params: { namespaceName, agentName } },
+    );
+    return items;
+  }
+
+  async fetchAgentRelease(
+    entity: Entity,
+    releaseName: string,
+  ): Promise<AgentReleaseResource> {
+    const { namespaceName } = extractAgentEntityMetadata(entity);
+    return this.apiFetch<AgentReleaseResource>(API_ENDPOINTS.AGENT_RELEASE, {
+      params: { namespaceName, releaseName },
+    });
+  }
+
+  async fetchAgentReleaseBindings(
+    entity: Entity,
+  ): Promise<AgentReleaseBindingResource[]> {
+    const { agentName, namespaceName } = extractAgentEntityMetadata(entity);
+    const { items } = await this.apiFetch<{
+      items: AgentReleaseBindingResource[];
+    }>(API_ENDPOINTS.AGENT_RELEASE_BINDINGS, {
+      params: { namespaceName, agentName },
+    });
+    return items;
   }
 
   async fetchEndpointReleaseSchema(

@@ -29,6 +29,7 @@ import {
   type ResourceReleaseSchemaSection,
 } from './services/ResourceReleaseService/ResourceReleaseInfoService';
 import { EndpointInfoService } from './services/EndpointService/EndpointInfoService';
+import { AgentInfoService } from './services/AgentService/AgentInfoService';
 import {
   ProjectReleaseInfoService,
   type ProjectReleaseSchemaSection,
@@ -135,6 +136,7 @@ export async function createRouter({
   clusterResourceTypeInfoService,
   resourceReleaseInfoService,
   endpointInfoService,
+  agentInfoService,
   componentEndpointFollowService,
   projectReleaseInfoService,
   secretReferencesInfoService,
@@ -169,6 +171,7 @@ export async function createRouter({
   clusterResourceTypeInfoService: ClusterResourceTypeInfoService;
   resourceReleaseInfoService: ResourceReleaseInfoService;
   endpointInfoService: EndpointInfoService;
+  agentInfoService: AgentInfoService;
   componentEndpointFollowService: ComponentEndpointFollowService;
   projectReleaseInfoService: ProjectReleaseInfoService;
   secretReferencesInfoService: SecretReferencesService;
@@ -1637,6 +1640,66 @@ export async function createRouter({
         getUserTokenFromRequest(req),
       ),
     );
+  });
+
+  // ─── Agents ─────────────────────────────────────────────────────────────
+  // An Agent's live state for its entity page: the Agent, its releases and
+  // the bindings that run a release in each environment. Releases and
+  // bindings are not in the catalog.
+  const requireAgentQuery = (query: express.Request['query']) => {
+    const { namespaceName, agentName } = query;
+    if (!namespaceName || !agentName) {
+      throw new InputError(
+        'namespaceName and agentName are required query parameters',
+      );
+    }
+    return {
+      namespaceName: namespaceName as string,
+      agentName: agentName as string,
+    };
+  };
+
+  router.get('/agent', async (req, res) => {
+    res.json(
+      await agentInfoService.fetchAgent(
+        requireAgentQuery(req.query),
+        getUserTokenFromRequest(req),
+      ),
+    );
+  });
+
+  router.get('/agent-releases', async (req, res) => {
+    res.json({
+      items: await agentInfoService.fetchAgentReleases(
+        requireAgentQuery(req.query),
+        getUserTokenFromRequest(req),
+      ),
+    });
+  });
+
+  router.get('/agent-release', async (req, res) => {
+    const { namespaceName, releaseName } = req.query;
+    if (!namespaceName || !releaseName) {
+      throw new InputError(
+        'namespaceName and releaseName are required query parameters',
+      );
+    }
+    res.json(
+      await agentInfoService.fetchAgentRelease(
+        namespaceName as string,
+        releaseName as string,
+        getUserTokenFromRequest(req),
+      ),
+    );
+  });
+
+  router.get('/agent-release-bindings', async (req, res) => {
+    res.json({
+      items: await agentInfoService.fetchAgentReleaseBindings(
+        requireAgentQuery(req.query),
+        getUserTokenFromRequest(req),
+      ),
+    });
   });
 
   // The parameters schema of an (Cluster)EndpointType, for the configure

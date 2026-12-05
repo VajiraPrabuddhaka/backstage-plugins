@@ -457,6 +457,62 @@ const endpointApiCard = EntityCardBlueprint.make({
   },
 });
 
+// ─── Agent page cards (kind:agent) ────────────────────────────────────────
+//
+// The Agent Overview layout places these itself; registering them as cards
+// also lets an app turn one off through `app.extensions`. The Definition tab
+// comes from `resourceDefinitionEntityContent`, which covers every managed
+// kind.
+
+const agentSummaryCard = EntityCardBlueprint.make({
+  name: 'agent-summary',
+  params: {
+    filter: isOpenChoreoManagedOfKind('agent'),
+    loader: () =>
+      import('./components/AgentOverview').then(m => <m.AgentSummaryCard />),
+  },
+});
+
+const agentWiringCard = EntityCardBlueprint.make({
+  name: 'agent-wiring',
+  params: {
+    filter: isOpenChoreoManagedOfKind('agent'),
+    loader: () =>
+      import('./components/AgentOverview').then(m => <m.AgentWiringCard />),
+  },
+});
+
+const agentSystemPromptCard = EntityCardBlueprint.make({
+  name: 'agent-system-prompt',
+  params: {
+    filter: isOpenChoreoManagedOfKind('agent'),
+    loader: () =>
+      import('./components/AgentOverview').then(m => (
+        <m.AgentSystemPromptCard />
+      )),
+  },
+});
+
+const agentTypeOverviewCard = EntityCardBlueprint.make({
+  name: 'agent-type-overview',
+  params: {
+    filter: isOpenChoreoManagedOfKind('agenttype', 'clusteragenttype'),
+    loader: () =>
+      import('./components/AgentTypeOverview').then(m => (
+        <m.AgentTypeOverviewCard />
+      )),
+  },
+});
+
+const agentWorkspaceCard = EntityCardBlueprint.make({
+  name: 'agent-workspace',
+  params: {
+    filter: isOpenChoreoManagedOfKind('agent'),
+    loader: () =>
+      import('./components/AgentOverview').then(m => <m.AgentWorkspaceCard />),
+  },
+});
+
 // ─── Environment page cards (kind:environment) ────────────────────────────
 const environmentStatusSummaryCard = EntityCardBlueprint.make({
   name: 'environment-status-summary',
@@ -855,6 +911,28 @@ const endpointOverviewLayout = EntityContentLayoutBlueprint.make({
   },
 });
 
+const agentOverviewLayout = EntityContentLayoutBlueprint.make({
+  name: 'agent-overview',
+  params: {
+    filter: isOpenChoreoManagedOfKind('agent'),
+    loader: () =>
+      import('./extensions/entityLayouts/AgentOverviewLayout').then(
+        m => m.default,
+      ),
+  },
+});
+
+const agentTypeOverviewLayout = EntityContentLayoutBlueprint.make({
+  name: 'agent-type-overview',
+  params: {
+    filter: isOpenChoreoManagedOfKind('agenttype', 'clusteragenttype'),
+    loader: () =>
+      import('./extensions/entityLayouts/AgentTypeOverviewLayout').then(
+        m => m.default,
+      ),
+  },
+});
+
 const environmentOverviewLayout = EntityContentLayoutBlueprint.make({
   name: 'environment-overview',
   params: {
@@ -1135,6 +1213,11 @@ export const openChoreoPlugin = createFrontendPlugin({
     endpointRoutingCard,
     endpointDeploymentsCard,
     endpointApiCard,
+    agentSummaryCard,
+    agentWiringCard,
+    agentSystemPromptCard,
+    agentWorkspaceCard,
+    agentTypeOverviewCard,
     environmentStatusSummaryCard,
     environmentPromotionCard,
     environmentDeployedComponentsCard,
@@ -1168,6 +1251,8 @@ export const openChoreoPlugin = createFrontendPlugin({
     domainOverviewLayout,
     resourceOverviewLayout,
     endpointOverviewLayout,
+    agentOverviewLayout,
+    agentTypeOverviewLayout,
     environmentOverviewLayout,
     dataplaneOverviewLayout,
     clusterDataplaneOverviewLayout,

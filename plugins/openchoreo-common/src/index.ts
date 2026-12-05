@@ -394,6 +394,20 @@ export type ResourceTypeOutput =
 /** ComponentRelease resource type from the OpenAPI spec */
 export type ComponentRelease =
   OpenChoreoComponents['schemas']['ComponentRelease'];
+/** Agent resource type from the OpenAPI spec */
+export type AgentResource = OpenChoreoComponents['schemas']['Agent'];
+/**
+ * AgentRelease resource type from the OpenAPI spec: the immutable snapshot of
+ * an Agent (frozen system prompt text, models, tools, workspace and workload)
+ */
+export type AgentReleaseResource =
+  OpenChoreoComponents['schemas']['AgentRelease'];
+/**
+ * AgentReleaseBinding resource type from the OpenAPI spec: an AgentRelease
+ * bound to one environment, with how its connections resolved there
+ */
+export type AgentReleaseBindingResource =
+  OpenChoreoComponents['schemas']['AgentReleaseBinding'];
 export type ModelsCompleteComponent = ComponentResponse;
 export type WorkflowRunStatusResponse = ComponentWorkflowRunStatusResponse;
 

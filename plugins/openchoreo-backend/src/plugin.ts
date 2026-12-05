@@ -21,6 +21,7 @@ import { ClusterResourceTypeInfoService } from './services/ClusterResourceTypeSe
 import { ResourceReleaseInfoService } from './services/ResourceReleaseService/ResourceReleaseInfoService';
 import { ComponentEndpointFollowService } from './services/EnvironmentService/ComponentEndpointFollowService';
 import { EndpointInfoService } from './services/EndpointService/EndpointInfoService';
+import { AgentInfoService } from './services/AgentService/AgentInfoService';
 import { ProjectReleaseInfoService } from './services/ProjectReleaseService/ProjectReleaseInfoService';
 import { SecretReferencesService } from './services/SecretReferencesService/SecretReferencesService';
 import { SecretsService } from './services/SecretsService/SecretsService';
@@ -151,6 +152,7 @@ export const choreoPlugin = createBackendPlugin({
         );
 
         const endpointInfoService = new EndpointInfoService(logger, baseUrl);
+        const agentInfoService = new AgentInfoService(logger, baseUrl);
         // Takes a component's Endpoints with it on deploy, promote, redeploy
         // and undeploy, writing their bindings through the environment service.
         const componentEndpointFollowService =
@@ -257,6 +259,7 @@ export const choreoPlugin = createBackendPlugin({
             clusterResourceTypeInfoService,
             resourceReleaseInfoService,
             endpointInfoService,
+            agentInfoService,
             componentEndpointFollowService,
             projectReleaseInfoService,
             secretReferencesInfoService,
