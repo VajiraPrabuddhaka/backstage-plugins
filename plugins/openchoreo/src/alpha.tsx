@@ -475,6 +475,20 @@ const agentDeployEntityContent = EntityContentBlueprint.make({
   },
 });
 
+// How to reach the agent in each environment over A2A, with the agent card
+// it serves and the tools.a2a entry another agent adds to call it.
+const agentConnectEntityContent = EntityContentBlueprint.make({
+  name: 'agent-connect',
+  params: {
+    path: '/connect',
+    title: 'Connect',
+    group: 'connect',
+    filter: isOpenChoreoManagedOfKind('agent'),
+    loader: () =>
+      import('./components/AgentConnect').then(m => <m.AgentConnect />),
+  },
+});
+
 // The Agent Overview layout places these itself; registering them as cards
 // also lets an app turn one off through `app.extensions`. The Definition tab
 // comes from `resourceDefinitionEntityContent`, which covers every managed
@@ -1230,6 +1244,7 @@ export const openChoreoPlugin = createFrontendPlugin({
     endpointDeploymentsCard,
     endpointApiCard,
     agentDeployEntityContent,
+    agentConnectEntityContent,
     agentSummaryCard,
     agentWiringCard,
     agentSystemPromptCard,

@@ -182,6 +182,24 @@ export function agentEndpointUrls(
   }));
 }
 
+/** The A2A endpoint of an agent in an environment, with its in-cluster URL. */
+export type A2AEndpoint = AgentEndpointUrl & { serviceUrl: string };
+
+/**
+ * The A2A endpoint of an agent in an environment, as its binding resolved
+ * it, with the address of the endpoint's Service. Undefined when the agent
+ * is not deployed there, or its binding has no A2A endpoint yet. The A2A
+ * proxy of the API reaches the agent through this Service.
+ */
+export function a2aEndpointOf(env: {
+  binding?: AgentReleaseBindingResource;
+}): A2AEndpoint | undefined {
+  return agentEndpointUrls(env.binding).find(
+    (endpoint): endpoint is A2AEndpoint =>
+      endpoint.type?.toUpperCase() === 'A2A' && !!endpoint.serviceUrl,
+  );
+}
+
 /** A connection or Resource dependency an agent is still waiting on. */
 export interface PendingItem {
   key: string;

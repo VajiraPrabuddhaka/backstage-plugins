@@ -12,6 +12,8 @@ const OC_ENTITY_CONTENT_GROUPS: EntityContentGroupDefinitions = {
   definition: { title: 'Definition' },
   build: { title: 'Build' },
   deploy: { title: 'Deploy' },
+  // A tab of an Agent, after its Deploy tab.
+  connect: { title: 'Connect' },
   // After `deploy`: this is upstream's group for the api-docs "APIs" tab,
   // which only shows on components that provide or consume an API, so ahead
   // of Build and Deploy it shifts them from one component to the next.

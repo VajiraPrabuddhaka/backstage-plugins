@@ -43,4 +43,15 @@ describe('sortByGroupOrder', () => {
       ),
     ).toEqual(['second', 'first', 'third', 'logs']);
   });
+
+  it('puts the Connect tab of an agent right after its Deploy tab', () => {
+    expect(
+      order(
+        ['connect', 'connect'],
+        ['logs', 'logs'],
+        ['deploy', 'deploy'],
+        ['build', 'build'],
+      ),
+    ).toEqual(['build', 'deploy', 'connect', 'logs']);
+  });
 });
