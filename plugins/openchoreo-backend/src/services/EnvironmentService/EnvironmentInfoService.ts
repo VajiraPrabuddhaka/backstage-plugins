@@ -8,6 +8,7 @@ import {
   ResourceBindingOutput,
   ProjectEnvironment,
   EndpointEnvironment,
+  AgentDeployEnvironment,
 } from '../../types';
 import {
   createOpenChoreoApiClient,
@@ -55,6 +56,11 @@ type NewEndpointReleaseBinding =
   OpenChoreoComponents['schemas']['EndpointReleaseBinding'];
 
 type NewEndpoint = OpenChoreoComponents['schemas']['Endpoint'];
+
+type NewAgentReleaseBinding =
+  OpenChoreoComponents['schemas']['AgentReleaseBinding'];
+
+type NewAgent = OpenChoreoComponents['schemas']['Agent'];
 
 type OpenChoreoApiClient = ReturnType<typeof createOpenChoreoApiClient>;
 
@@ -2771,6 +2777,370 @@ export class EnvironmentInfoService implements EnvironmentService {
     assertApiResponse(
       { data: undefined, error, response },
       'delete endpoint release binding',
+    );
+    return { success: true };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Agent release bindings
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Lists the AgentReleaseBindings of an Agent, restricted to the owning
+   * project. The openchoreo-api filters by agent name only, so the project
+   * check keeps two projects' same-named Agents apart.
+   */
+  private async listAgentBindings(
+    client: OpenChoreoApiClient,
+    namespaceName: string,
+    agentName: string,
+    projectName: string,
+  ): Promise<NewAgentReleaseBinding[]> {
+    const items = await fetchAllPages(cursor =>
+      client
+        .GET('/api/v1/namespaces/{namespaceName}/agentreleasebindings', {
+          params: {
+            path: { namespaceName },
+            query: { agent: agentName, limit: 100, cursor },
+          },
+        })
+        .then(res => {
+          assertApiResponse(res, 'fetch agent release bindings');
+          return res.data;
+        }),
+    );
+    return items.filter(b => b.spec?.owner?.projectName === projectName);
+  }
+
+  /**
+   * Finds the binding that runs an Agent in one environment, by owner and
+   * environment rather than by name, so bindings created outside the portal
+   * (occ, MCP, GitOps) are found too.
+   */
+  private async findAgentBindingForEnv(
+    client: OpenChoreoApiClient,
+    request: {
+      agentName: string;
+      projectName: string;
+      namespaceName: string;
+      environment: string;
+    },
+  ): Promise<NewAgentReleaseBinding | undefined> {
+    const bindings = await this.listAgentBindings(
+      client,
+      request.namespaceName,
+      request.agentName,
+      request.projectName,
+    );
+    const env = request.environment.toLowerCase();
+    return bindings.find(b => b.spec?.environment?.toLowerCase() === env);
+  }
+
+  /**
+   * Fetches the per-environment view of an Agent: one entry per environment
+   * in the project's deployment pipeline, joined with the Agent's bindings and
+   * status.latestRelease. Environments without a binding are included so the
+   * UI can offer to deploy there. Mirrors fetchEndpointEnvironmentInfo, and
+   * carries each binding whole for its conditions, endpoints and connections.
+   */
+  async fetchAgentEnvironmentInfo(
+    request: {
+      agentName: string;
+      projectName: string;
+      namespaceName: string;
+    },
+    token?: string,
+  ): Promise<AgentDeployEnvironment[]> {
+    const client = createOpenChoreoApiClient({
+      baseUrl: this.baseUrl,
+      token,
+      logger: this.logger,
+    });
+
+    const isAuthError = (error: unknown) =>
+      error instanceof Error &&
+      (error.name === 'NotAllowedError' ||
+        error.name === 'AuthenticationError');
+
+    // Bindings and the Agent soft-fail: the view still renders the pipeline
+    // when either is unavailable. Environments and the pipeline are required.
+    const [environments, bindings, pipeline, agent] = await Promise.all([
+      fetchAllPages(cursor =>
+        client
+          .GET('/api/v1/namespaces/{namespaceName}/environments', {
+            params: {
+              path: { namespaceName: request.namespaceName },
+              query: { limit: 100, cursor },
+            },
+          })
+          .then(res => {
+            assertApiResponse(res, 'fetch environments');
+            return res.data;
+          }),
+      ),
+      this.listAgentBindings(
+        client,
+        request.namespaceName,
+        request.agentName,
+        request.projectName,
+      ).catch(error => {
+        if (isAuthError(error)) throw error;
+        this.logger.warn(
+          `Failed to fetch agent bindings for ${request.agentName}: ${error}`,
+        );
+        return [] as NewAgentReleaseBinding[];
+      }),
+      this.fetchProjectPipeline(
+        client,
+        request.namespaceName,
+        request.projectName,
+      ),
+      client
+        .GET('/api/v1/namespaces/{namespaceName}/agents/{agentName}', {
+          params: {
+            path: {
+              namespaceName: request.namespaceName,
+              agentName: request.agentName,
+            },
+          },
+        })
+        .then(({ data, error, response }) =>
+          error || !response.ok ? null : (data as NewAgent),
+        )
+        .catch(error => {
+          if (isAuthError(error)) throw error;
+          this.logger.warn(
+            `Failed to fetch agent ${request.agentName}: ${error}`,
+          );
+          return null;
+        }),
+    ]);
+
+    if (environments.length === 0) {
+      return [];
+    }
+    if (!pipeline) {
+      throw new PipelineUnavailableError(
+        `The deployment pipeline for project "${request.projectName}" could not be loaded. It may be missing or misconfigured.`,
+      );
+    }
+
+    const latestRelease = agent?.status?.latestRelease?.name;
+    return this.orderByPipeline(
+      environments.map(transformEnvironment),
+      bindings,
+      pipeline,
+      (env, binding, promotionTargets) =>
+        this.createAgentEnvironment(
+          env,
+          binding,
+          promotionTargets,
+          latestRelease,
+        ),
+    );
+  }
+
+  private createAgentEnvironment(
+    envData: ModelsEnvironment,
+    binding: NewAgentReleaseBinding | undefined,
+    promotionTargets: any[] | undefined,
+    latestRelease: string | undefined,
+  ): AgentDeployEnvironment {
+    const result: AgentDeployEnvironment = {
+      uid: envData.uid,
+      name: envData.displayName || envData.name,
+      resourceName: envData.name,
+      dataPlaneRef: envData.dataPlaneRef?.name,
+      dataPlaneKind: envData.dataPlaneRef?.kind as
+        | 'DataPlane'
+        | 'ClusterDataPlane'
+        | undefined,
+      latestRelease,
+    };
+
+    if (binding) {
+      result.bindingName = binding.metadata?.name;
+      result.releaseName = binding.spec?.releaseName;
+      result.binding = binding;
+      // The controller stamps lastSpecUpdateTime on every change of the
+      // binding's spec, such as a promotion or a roll back. Ready's transition
+      // time stands in for a binding the controller has not stamped yet, and
+      // creation for one it has not reconciled at all.
+      const readyCond = binding.status?.conditions?.find(
+        c => c.type === 'Ready',
+      );
+      result.lastDeployed =
+        binding.status?.lastSpecUpdateTime ??
+        readyCond?.lastTransitionTime ??
+        binding.metadata?.creationTimestamp;
+      const derived = deriveBindingStatusDetailed(binding as any);
+      if (derived) {
+        result.status = derived.status;
+        result.statusReason = derived.reason;
+        result.statusMessage = derived.message;
+      }
+    }
+
+    if (promotionTargets && promotionTargets.length > 0) {
+      result.promotionTargets = promotionTargets.map((ref: any) => ({
+        name: ref.name,
+        resourceName: ref.resourceName,
+      }));
+    }
+
+    return result;
+  }
+
+  /**
+   * Runs an AgentRelease in an environment: moves the binding there to the
+   * release, or creates `<agent>-<environment>` when the agent has no binding
+   * there yet. Deploying to the first environment, promoting to the next one
+   * and rolling back to an earlier release all come down to this.
+   */
+  async updateAgentReleaseBinding(
+    request: {
+      agentName: string;
+      projectName: string;
+      namespaceName: string;
+      environment: string;
+      releaseName: string;
+    },
+    token?: string,
+  ) {
+    const client = createOpenChoreoApiClient({
+      baseUrl: this.baseUrl,
+      token,
+      logger: this.logger,
+    });
+
+    const existing = await this.findAgentBindingForEnv(client, request);
+    if (existing?.metadata?.name) {
+      return this.moveAgentBinding(
+        client,
+        request.namespaceName,
+        existing.metadata.name,
+        request.releaseName,
+      );
+    }
+
+    const bindingName = `${request.agentName}-${request.environment}`;
+    const { data, error, response } = await client.POST(
+      '/api/v1/namespaces/{namespaceName}/agentreleasebindings',
+      {
+        params: { path: { namespaceName: request.namespaceName } },
+        body: {
+          metadata: { name: bindingName, namespace: request.namespaceName },
+          spec: {
+            owner: {
+              projectName: request.projectName,
+              agentName: request.agentName,
+            },
+            environment: request.environment,
+            releaseName: request.releaseName,
+            state: 'Active',
+          },
+        },
+      },
+    );
+    // A concurrent request created the binding first: move that binding to
+    // this request's release instead of failing.
+    if (response.status === 409) {
+      this.logger.debug(
+        `Agent release binding ${bindingName} already exists (409 conflict), updating it`,
+      );
+      const created = await this.findAgentBindingForEnv(client, request);
+      if (created?.metadata?.name) {
+        return this.moveAgentBinding(
+          client,
+          request.namespaceName,
+          created.metadata.name,
+          request.releaseName,
+        );
+      }
+    }
+    assertApiResponse(
+      { data, error, response },
+      'create agent release binding',
+    );
+    return data;
+  }
+
+  /**
+   * Moves an existing AgentReleaseBinding to another release. The API
+   * replaces the spec, labels and annotations of a binding on update and its
+   * objects carry no resourceVersion, so the binding is read afresh and sent
+   * back whole, with only spec.releaseName changed.
+   */
+  private async moveAgentBinding(
+    client: OpenChoreoApiClient,
+    namespaceName: string,
+    bindingName: string,
+    releaseName: string,
+  ) {
+    const path = { namespaceName, agentReleaseBindingName: bindingName };
+    const current = await client.GET(
+      '/api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}',
+      { params: { path } },
+    );
+    assertApiResponse(current, 'fetch agent release binding');
+
+    const { data, error, response } = await client.PUT(
+      '/api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}',
+      {
+        params: { path },
+        body: {
+          ...current.data,
+          spec: { ...current.data.spec!, releaseName },
+        },
+      },
+    );
+    assertApiResponse(
+      { data, error, response },
+      'update agent release binding',
+    );
+    return data;
+  }
+
+  /**
+   * Undeploys an Agent from an environment by deleting the binding there. Its
+   * finalizer removes the agent's objects from the data plane.
+   */
+  async deleteAgentReleaseBinding(
+    request: {
+      agentName: string;
+      projectName: string;
+      namespaceName: string;
+      environment: string;
+    },
+    token?: string,
+  ) {
+    const client = createOpenChoreoApiClient({
+      baseUrl: this.baseUrl,
+      token,
+      logger: this.logger,
+    });
+
+    const existing = await this.findAgentBindingForEnv(client, request);
+    if (!existing?.metadata?.name) {
+      throw new NotFoundError(
+        `Agent ${request.agentName} has no binding in environment ${request.environment}`,
+      );
+    }
+
+    const { error, response } = await client.DELETE(
+      '/api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}',
+      {
+        params: {
+          path: {
+            namespaceName: request.namespaceName,
+            agentReleaseBindingName: existing.metadata.name,
+          },
+        },
+      },
+    );
+    assertApiResponse(
+      { data: undefined, error, response },
+      'delete agent release binding',
     );
     return { success: true };
   }

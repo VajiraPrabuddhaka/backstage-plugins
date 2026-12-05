@@ -551,6 +551,83 @@ describe('OpenChoreoClient — agents', () => {
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('reads the Deploy view of the agent with its project', async () => {
+    fetchMock.mockResolvedValueOnce(makeJsonResponse([]));
+
+    await client.fetchAgentEnvironmentInfo(agentEntity as any);
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      `${BASE_URL}/agent-environment-info?agentName=support-triage&projectName=support-desk&namespaceName=default`,
+    );
+  });
+
+  it('moves an environment to a release and undeploys it', async () => {
+    fetchMock
+      .mockResolvedValueOnce(makeJsonResponse({}))
+      .mockResolvedValueOnce(makeJsonResponse({ success: true }));
+
+    await client.updateAgentReleaseBinding(
+      agentEntity as any,
+      'staging',
+      'support-triage-8bbc496dd',
+    );
+    await client.deleteAgentReleaseBinding(agentEntity as any, 'staging');
+
+    const target = {
+      agentName: 'support-triage',
+      projectName: 'support-desk',
+      namespaceName: 'default',
+    };
+    const [updateUrl, update] = fetchMock.mock.calls[0];
+    expect(updateUrl).toBe(`${BASE_URL}/update-agent-release-binding`);
+    expect(update.method).toBe('PUT');
+    expect(JSON.parse(update.body)).toEqual({
+      ...target,
+      environment: 'staging',
+      releaseName: 'support-triage-8bbc496dd',
+    });
+    const [deleteUrl, remove] = fetchMock.mock.calls[1];
+    expect(deleteUrl).toBe(`${BASE_URL}/delete-agent-release-binding`);
+    expect(remove.method).toBe('DELETE');
+    expect(JSON.parse(remove.body)).toEqual({
+      ...target,
+      environment: 'staging',
+    });
+  });
+
+  it('turns auto deploy of the agent on or off', async () => {
+    fetchMock.mockResolvedValueOnce(makeJsonResponse({}));
+
+    await client.setAgentAutoDeploy(agentEntity as any, false);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`${BASE_URL}/agent`);
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(init.body)).toEqual({
+      namespaceName: 'default',
+      agentName: 'support-triage',
+      autoDeploy: false,
+    });
+  });
+
+  it('needs the project of the agent to deploy it', async () => {
+    const withoutProject = {
+      ...agentEntity,
+      metadata: {
+        ...agentEntity.metadata,
+        annotations: {
+          'openchoreo.io/namespace': 'default',
+          'openchoreo.io/agent': 'support-triage',
+        },
+      },
+    };
+
+    await expect(
+      client.fetchAgentEnvironmentInfo(withoutProject as any),
+    ).rejects.toThrow('openchoreo.io/project');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
 
 describe('OpenChoreoClient — project environment info', () => {

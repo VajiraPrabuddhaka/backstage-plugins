@@ -60,6 +60,7 @@ import type {
   ResourceEnvironment,
   EndpointEnvironment,
   EndpointReleaseResponse,
+  AgentDeployEnvironment,
   ResourceTypeOutput,
 } from './OpenChoreoClientApi';
 import type { Environment } from '../components/RuntimeLogs/types';
@@ -119,6 +120,9 @@ const API_ENDPOINTS = {
   AGENT_RELEASES: '/agent-releases',
   AGENT_RELEASE: '/agent-release',
   AGENT_RELEASE_BINDINGS: '/agent-release-bindings',
+  AGENT_ENVIRONMENT_INFO: '/agent-environment-info',
+  UPDATE_AGENT_RELEASE_BINDING: '/update-agent-release-binding',
+  DELETE_AGENT_RELEASE_BINDING: '/delete-agent-release-binding',
   ENDPOINT_RELEASE_SCHEMA: '/endpoint-release-schema',
   ENDPOINT_BACKENDS: '/endpoint-backends',
   ENDPOINT_TYPE_SCHEMA: '/endpoint-type-schema',
@@ -311,6 +315,24 @@ function extractAgentEntityMetadata(entity: Entity): AgentEntityMetadata {
   }
 
   return { agentName, namespaceName };
+}
+
+/**
+ * The agent, project and namespace of an Agent entity, as the BFF's deploy
+ * routes name them. The project is needed for the deployment pipeline and to
+ * own a new binding.
+ */
+function extractAgentDeployTarget(
+  entity: Entity,
+): AgentEntityMetadata & { projectName: string } {
+  const { agentName, namespaceName } = extractAgentEntityMetadata(entity);
+  const projectName = entity.metadata.annotations?.[CHOREO_ANNOTATIONS.PROJECT];
+  if (!projectName) {
+    throw new Error(
+      `Missing required OpenChoreo annotation on Agent entity: ${CHOREO_ANNOTATIONS.PROJECT}`,
+    );
+  }
+  return { agentName, projectName, namespaceName };
 }
 
 interface ProjectEntityMetadata {
@@ -732,6 +754,17 @@ export class OpenChoreoClient implements OpenChoreoClientApi {
     });
   }
 
+  async setAgentAutoDeploy(
+    entity: Entity,
+    autoDeploy: boolean,
+  ): Promise<AgentResource> {
+    const { agentName, namespaceName } = extractAgentEntityMetadata(entity);
+    return this.apiFetch<AgentResource>(API_ENDPOINTS.AGENT, {
+      method: 'PATCH',
+      body: { namespaceName, agentName, autoDeploy },
+    });
+  }
+
   async fetchAgentReleases(entity: Entity): Promise<AgentReleaseResource[]> {
     const { agentName, namespaceName } = extractAgentEntityMetadata(entity);
     const { items } = await this.apiFetch<{ items: AgentReleaseResource[] }>(
@@ -761,6 +794,36 @@ export class OpenChoreoClient implements OpenChoreoClientApi {
       params: { namespaceName, agentName },
     });
     return items;
+  }
+
+  async fetchAgentEnvironmentInfo(
+    entity: Entity,
+  ): Promise<AgentDeployEnvironment[]> {
+    return this.apiFetch<AgentDeployEnvironment[]>(
+      API_ENDPOINTS.AGENT_ENVIRONMENT_INFO,
+      { params: { ...extractAgentDeployTarget(entity) } },
+    );
+  }
+
+  async updateAgentReleaseBinding(
+    entity: Entity,
+    environment: string,
+    releaseName: string,
+  ): Promise<unknown> {
+    return this.apiFetch(API_ENDPOINTS.UPDATE_AGENT_RELEASE_BINDING, {
+      method: 'PUT',
+      body: { ...extractAgentDeployTarget(entity), environment, releaseName },
+    });
+  }
+
+  async deleteAgentReleaseBinding(
+    entity: Entity,
+    environment: string,
+  ): Promise<unknown> {
+    return this.apiFetch(API_ENDPOINTS.DELETE_AGENT_RELEASE_BINDING, {
+      method: 'DELETE',
+      body: { ...extractAgentDeployTarget(entity), environment },
+    });
   }
 
   async fetchEndpointReleaseSchema(

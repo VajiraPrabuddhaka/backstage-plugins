@@ -1,6 +1,7 @@
 import { Organization, Project } from '@openchoreo/cell-diagram';
 import type { ObservabilityComponents } from '@openchoreo/openchoreo-client-node';
 import type {
+  AgentReleaseBindingResource,
   WorkloadResource,
   ReleaseBindingCondition,
   ResolvedEndpointBackend,
@@ -222,6 +223,37 @@ export interface EndpointEnvironment {
     resourceName?: string;
   }[];
   /** Latest EndpointRelease cut by the Endpoint controller, if any. */
+  latestRelease?: string;
+}
+
+/**
+ * Per-environment view of an Agent's deploy state. One entry per environment
+ * in the project's deployment pipeline, including environments where no
+ * AgentReleaseBinding exists yet (so the UI can offer to deploy there).
+ */
+export interface AgentDeployEnvironment {
+  uid?: string;
+  name: string;
+  resourceName?: string;
+  dataPlaneRef?: string;
+  dataPlaneKind?: 'DataPlane' | 'ClusterDataPlane';
+  bindingName?: string;
+  /** The AgentRelease bound to this environment (binding.spec.releaseName). */
+  releaseName?: string;
+  status?: 'Ready' | 'NotReady' | 'Failed';
+  statusReason?: string;
+  statusMessage?: string;
+  lastDeployed?: string;
+  /**
+   * The binding as the API returns it, for its conditions, endpoints and how
+   * its connections and resource dependencies resolved.
+   */
+  binding?: AgentReleaseBindingResource;
+  promotionTargets?: {
+    name: string;
+    resourceName?: string;
+  }[];
+  /** Latest AgentRelease cut by the Agent controller, if any. */
   latestRelease?: string;
 }
 

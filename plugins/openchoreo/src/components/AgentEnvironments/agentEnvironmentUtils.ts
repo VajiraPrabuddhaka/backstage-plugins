@@ -1,0 +1,226 @@
+import type { StatusType } from '@openchoreo/backstage-design-system';
+import type {
+  AgentReleaseBindingResource,
+  AgentReleaseResource,
+} from '@openchoreo/backstage-plugin-common';
+import type { AgentDeployEnvironment } from '../../api/OpenChoreoClientApi';
+import { formatServiceURL } from '../EndpointEnvironments/endpointEnvironmentUtils';
+
+export { envResourceName } from '../EndpointEnvironments/endpointEnvironmentUtils';
+
+/**
+ * Maps an environment's binding state to a StatusBadge variant, so the canvas
+ * tile and the detail panel always show the same badge for the same env.
+ */
+export function deriveAgentEnvBadgeStatus(
+  env: AgentDeployEnvironment,
+): StatusType {
+  if (!env.bindingName) return 'not-deployed';
+  if (env.status === 'Ready') return 'active';
+  if (env.status === 'Failed') return 'failed';
+  if (env.status === 'NotReady') return 'pending';
+  return 'unknown';
+}
+
+/** What the Deploy tab selects when the user hasn't chosen anything. */
+export type AgentDefaultSelection =
+  | { kind: 'env'; name: string }
+  | { kind: 'setup' }
+  | null;
+
+/**
+ * Picks the card to select when the Deploy tab opens, as the Component and
+ * Endpoint Deploy tabs do: the lowest environment the agent runs in, else the
+ * Set up card. Environments arrive in pipeline order, so the first match is
+ * the lowest. Running or rolling-out deployments come before failed ones.
+ */
+export function resolveDefaultAgentSelection(
+  envs: AgentDeployEnvironment[],
+): AgentDefaultSelection {
+  if (envs.length === 0) return null;
+  const statusOf = deriveAgentEnvBadgeStatus;
+
+  const running = envs.find(e => {
+    const s = statusOf(e);
+    return s === 'active' || s === 'pending';
+  });
+  if (running) return { kind: 'env', name: running.name };
+
+  const failed = envs.find(e => statusOf(e) === 'failed');
+  if (failed) return { kind: 'env', name: failed.name };
+
+  const deployed = envs.find(e => statusOf(e) !== 'not-deployed');
+  if (deployed) return { kind: 'env', name: deployed.name };
+
+  return { kind: 'setup' };
+}
+
+export interface AgentReleaseDriftInfo {
+  /** True if at least one direct upstream runs a different release. */
+  isBehind: boolean;
+  /** Direct upstreams on a different release. Empty when not behind. */
+  aheadUpstreams: Array<{ envName: string; releaseName?: string }>;
+}
+
+export const NO_AGENT_DRIFT: AgentReleaseDriftInfo = {
+  isBehind: false,
+  aheadUpstreams: [],
+};
+
+/**
+ * An environment is behind when a direct upstream (an environment that
+ * promotes into it) runs a different release. Same rule as Endpoint and
+ * Resource drift.
+ */
+export function computeAgentReleaseDrift(
+  env: AgentDeployEnvironment,
+  allEnvironments: AgentDeployEnvironment[],
+): AgentReleaseDriftInfo {
+  if (!env.releaseName) return NO_AGENT_DRIFT;
+  const aheadUpstreams = allEnvironments
+    .filter(other =>
+      (other.promotionTargets ?? []).some(t => t.name === env.name),
+    )
+    .filter(u => !!u.releaseName && u.releaseName !== env.releaseName)
+    .map(u => ({ envName: u.name, releaseName: u.releaseName }));
+  return { isBehind: aheadUpstreams.length > 0, aheadUpstreams };
+}
+
+/**
+ * A release name without the agent's name in front, such as `8bbc496dd` for
+ * `support-triage-8bbc496dd`, for places too narrow for the whole name.
+ */
+export function shortReleaseName(
+  releaseName: string,
+  agentName?: string,
+): string {
+  const prefix = agentName ? `${agentName}-` : '';
+  return prefix && releaseName.startsWith(prefix)
+    ? releaseName.slice(prefix.length)
+    : releaseName;
+}
+
+/** Release name → the environments (display names) that run it. */
+export type ReleaseDeployments = Record<string, string[]>;
+
+/** Which environments run each release, in pipeline order. */
+export function releaseDeployments(
+  envs: AgentDeployEnvironment[],
+): ReleaseDeployments {
+  const map: ReleaseDeployments = {};
+  for (const env of envs) {
+    if (!env.bindingName || !env.releaseName) continue;
+    (map[env.releaseName] ??= []).push(env.name);
+  }
+  return map;
+}
+
+/**
+ * Whether running `target` in place of `current` moves an environment back
+ * to an earlier release, forward to a later one, or nowhere. Releases are
+ * ordered by when the Agent controller cut them.
+ */
+export function releaseMove(
+  releases: AgentReleaseResource[],
+  current: string | undefined,
+  target: string,
+): 'rollback' | 'forward' | 'same' {
+  if (current === target) return 'same';
+  const createdAt = (name?: string) =>
+    releases.find(r => r.metadata.name === name)?.metadata.creationTimestamp ??
+    '';
+  if (!current) return 'forward';
+  return createdAt(target) < createdAt(current) ? 'rollback' : 'forward';
+}
+
+/** One endpoint of an agent in an environment, with the URLs it is reached at. */
+export interface AgentEndpointUrl {
+  name: string;
+  type?: string;
+  /** The in-cluster address of the endpoint's Service. */
+  serviceUrl?: string;
+  /** Gateway and invoke URLs, labelled by how far they reach. */
+  urls: Array<{ label: string; url: string }>;
+}
+
+type EndpointStatus = NonNullable<
+  NonNullable<AgentReleaseBindingResource['status']>['endpoints']
+>[number];
+type GatewayUrls = EndpointStatus['internalURLs'];
+
+function gatewayUrls(
+  label: string,
+  urls: GatewayUrls,
+): AgentEndpointUrl['urls'] {
+  const out: AgentEndpointUrl['urls'] = [];
+  for (const [scheme, url] of Object.entries(urls ?? {})) {
+    const formatted = formatServiceURL(url);
+    if (formatted) out.push({ label: `${label} (${scheme})`, url: formatted });
+  }
+  return out;
+}
+
+/**
+ * The endpoints of an agent in an environment, as its binding resolved them:
+ * the Service address each one is reached at in the cluster, and the gateway
+ * URLs of an endpoint exposed through a gateway.
+ */
+export function agentEndpointUrls(
+  binding?: AgentReleaseBindingResource,
+): AgentEndpointUrl[] {
+  return (binding?.status?.endpoints ?? []).map(endpoint => ({
+    name: endpoint.name,
+    type: endpoint.type,
+    serviceUrl: formatServiceURL(endpoint.serviceURL),
+    urls: [
+      ...(endpoint.invokeURL
+        ? [{ label: 'Invoke', url: endpoint.invokeURL }]
+        : []),
+      ...gatewayUrls('Internal', endpoint.internalURLs),
+      ...gatewayUrls('External', endpoint.externalURLs),
+    ],
+  }));
+}
+
+/** A connection or Resource dependency an agent is still waiting on. */
+export interface PendingItem {
+  key: string;
+  kind: 'component' | 'agent' | 'resource';
+  name: string;
+  /** The endpoint of a connection, or the project when it is another one. */
+  detail?: string;
+  reason: string;
+}
+
+/**
+ * What the agent waits on in an environment: the connections whose address
+ * is not known yet and the Resource dependencies that are not ready, with
+ * the binding's reason for each. Covers the agent's models, MCP servers and
+ * peers and the workload's own dependencies.
+ */
+export function pendingItems(
+  binding?: AgentReleaseBindingResource,
+): PendingItem[] {
+  const status = binding?.status;
+  const ownProject = binding?.spec?.owner?.projectName;
+  const inProject = (project: string) =>
+    project && project !== ownProject ? ` in ${project}` : '';
+  return [
+    ...(status?.pendingConnections ?? []).map((c, i) => ({
+      key: `connection:${i}`,
+      kind: (c.agent ? 'agent' : 'component') as PendingItem['kind'],
+      name: c.agent || c.component || '',
+      detail: `endpoint ${c.endpoint}${
+        c.releaseLine ? ` @ ${c.releaseLine}` : ''
+      }${inProject(c.project)}`,
+      reason: c.reason,
+    })),
+    ...(status?.pendingResourceDependencies ?? []).map((d, i) => ({
+      key: `resource:${i}`,
+      kind: 'resource' as const,
+      name: d.resourceName,
+      detail: inProject(d.project).trim() || undefined,
+      reason: d.reason,
+    })),
+  ];
+}

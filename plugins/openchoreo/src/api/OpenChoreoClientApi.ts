@@ -270,6 +270,40 @@ export interface EndpointEnvironment {
   latestRelease?: string;
 }
 
+/**
+ * Per-environment view of an Agent. One entry per environment in the
+ * project's deployment pipeline, including environments with no binding (so
+ * the UI can offer to deploy there). Matches the backend
+ * `AgentDeployEnvironment` shape in `plugins/openchoreo-backend/src/types.ts`.
+ */
+export interface AgentDeployEnvironment {
+  uid?: string;
+  /** The environment's display name. */
+  name: string;
+  /** The environment's resource name, which bindings and ABAC key on. */
+  resourceName?: string;
+  dataPlaneRef?: string;
+  dataPlaneKind?: 'DataPlane' | 'ClusterDataPlane';
+  bindingName?: string;
+  /** The AgentRelease bound to this environment. */
+  releaseName?: string;
+  status?: 'Ready' | 'NotReady' | 'Failed';
+  statusReason?: string;
+  statusMessage?: string;
+  lastDeployed?: string;
+  /**
+   * The binding as the API returns it, for its conditions, endpoints and how
+   * its connections and resource dependencies resolved.
+   */
+  binding?: AgentReleaseBindingResource;
+  promotionTargets?: {
+    name: string;
+    resourceName?: string;
+  }[];
+  /** Latest AgentRelease cut by the Agent controller, if any. */
+  latestRelease?: string;
+}
+
 /** A single condition on a ProjectReleaseBinding. */
 export interface ProjectReleaseBindingCondition {
   type: string;
@@ -875,6 +909,15 @@ export interface OpenChoreoClientApi {
   /** Fetch the Agent CR of an Agent entity, with its live spec and status. */
   fetchAgent(entity: Entity): Promise<AgentResource>;
 
+  /**
+   * Turn auto deploy of an Agent entity on or off. With it on, the Agent
+   * controller keeps the first environment on the latest release.
+   */
+  setAgentAutoDeploy(
+    entity: Entity,
+    autoDeploy: boolean,
+  ): Promise<AgentResource>;
+
   /** Fetch the AgentReleases of an Agent entity, newest first. */
   fetchAgentReleases(entity: Entity): Promise<AgentReleaseResource[]>;
 
@@ -891,6 +934,31 @@ export interface OpenChoreoClientApi {
   fetchAgentReleaseBindings(
     entity: Entity,
   ): Promise<AgentReleaseBindingResource[]>;
+
+  /**
+   * Fetch the per-environment view of an Agent entity for its Deploy tab: one
+   * entry per environment of the project's deployment pipeline, with the
+   * binding there when the agent runs there.
+   */
+  fetchAgentEnvironmentInfo(entity: Entity): Promise<AgentDeployEnvironment[]>;
+
+  /**
+   * Run an AgentRelease in an environment: deploy it there for the first
+   * time, promote it from the previous environment, or roll the environment
+   * back to it. Moves the binding in the environment to the release, or
+   * creates one.
+   */
+  updateAgentReleaseBinding(
+    entity: Entity,
+    environment: string,
+    releaseName: string,
+  ): Promise<unknown>;
+
+  /** Undeploy an Agent from an environment by deleting its binding there. */
+  deleteAgentReleaseBinding(
+    entity: Entity,
+    environment: string,
+  ): Promise<unknown>;
 
   /**
    * Fetch the environmentConfigs schema from the EndpointType snapshot frozen

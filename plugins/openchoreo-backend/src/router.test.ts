@@ -36,6 +36,9 @@ function createMockServices() {
       fetchEndpointEnvironmentInfo: jest.fn(),
       updateEndpointReleaseBinding: jest.fn(),
       deleteEndpointReleaseBinding: jest.fn(),
+      fetchAgentEnvironmentInfo: jest.fn(),
+      updateAgentReleaseBinding: jest.fn(),
+      deleteAgentReleaseBinding: jest.fn(),
       fetchProjectEnvironmentInfo: jest.fn(),
       fetchProjectReleaseBindings: jest.fn(),
       updateProjectReleaseBinding: jest.fn(),
@@ -94,6 +97,7 @@ function createMockServices() {
     },
     agentInfoService: {
       fetchAgent: jest.fn(),
+      setAutoDeploy: jest.fn(),
       fetchAgentReleases: jest.fn(),
       fetchAgentRelease: jest.fn(),
       fetchAgentReleaseBindings: jest.fn(),
@@ -1501,6 +1505,26 @@ describe('createRouter', () => {
       );
     });
 
+    it('PATCH /agent turns auto deploy on or off', async () => {
+      services.agentInfoService.setAutoDeploy.mockResolvedValue({});
+
+      const response = await request(app)
+        .patch('/agent')
+        .send({ ...agentQuery, autoDeploy: false });
+      const invalid = await request(app)
+        .patch('/agent')
+        .send({ ...agentQuery, autoDeploy: 'no' });
+
+      expect(response.status).toBe(200);
+      expect(invalid.status).toBe(400);
+      expect(services.agentInfoService.setAutoDeploy).toHaveBeenCalledTimes(1);
+      expect(services.agentInfoService.setAutoDeploy).toHaveBeenCalledWith(
+        agentQuery,
+        false,
+        'mock-user-token',
+      );
+    });
+
     it('GET /agent requires the agent name', async () => {
       const response = await request(app)
         .get('/agent')
@@ -1551,6 +1575,95 @@ describe('createRouter', () => {
       expect(services.agentInfoService.fetchAgentRelease).toHaveBeenCalledWith(
         'default',
         'r1',
+        'mock-user-token',
+      );
+    });
+
+    const deployTarget = {
+      agentName: 'billing-agent',
+      projectName: 'support-desk',
+      namespaceName: 'default',
+    };
+
+    it('GET /agent-environment-info forwards to the service', async () => {
+      const envInfo = [{ name: 'development', bindingName: 'b' }];
+      services.environmentInfoService.fetchAgentEnvironmentInfo.mockResolvedValue(
+        envInfo,
+      );
+
+      const response = await request(app)
+        .get('/agent-environment-info')
+        .query(deployTarget);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual(envInfo);
+      expect(
+        services.environmentInfoService.fetchAgentEnvironmentInfo,
+      ).toHaveBeenCalledWith(deployTarget, 'mock-user-token');
+    });
+
+    it('GET /agent-environment-info requires the project', async () => {
+      const response = await request(app)
+        .get('/agent-environment-info')
+        .query({ agentName: 'billing-agent', namespaceName: 'default' });
+
+      expect(response.status).toBe(400);
+      expect(
+        services.environmentInfoService.fetchAgentEnvironmentInfo,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('PUT /update-agent-release-binding moves the environment to a release', async () => {
+      services.environmentInfoService.updateAgentReleaseBinding.mockResolvedValue(
+        {},
+      );
+
+      const response = await request(app)
+        .put('/update-agent-release-binding')
+        .send({
+          ...deployTarget,
+          environment: 'staging',
+          releaseName: 'billing-agent-76bf665467',
+        });
+
+      expect(response.status).toBe(200);
+      expect(
+        services.environmentInfoService.updateAgentReleaseBinding,
+      ).toHaveBeenCalledWith(
+        {
+          ...deployTarget,
+          environment: 'staging',
+          releaseName: 'billing-agent-76bf665467',
+        },
+        'mock-user-token',
+      );
+    });
+
+    it('PUT /update-agent-release-binding requires a release', async () => {
+      const response = await request(app)
+        .put('/update-agent-release-binding')
+        .send({ ...deployTarget, environment: 'staging' });
+
+      expect(response.status).toBe(400);
+      expect(
+        services.environmentInfoService.updateAgentReleaseBinding,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('DELETE /delete-agent-release-binding forwards to the service', async () => {
+      services.environmentInfoService.deleteAgentReleaseBinding.mockResolvedValue(
+        { success: true },
+      );
+
+      const response = await request(app)
+        .delete('/delete-agent-release-binding')
+        .send({ ...deployTarget, environment: 'staging' });
+
+      expect(response.status).toBe(200);
+      expect(
+        services.environmentInfoService.deleteAgentReleaseBinding,
+      ).toHaveBeenCalledWith(
+        { ...deployTarget, environment: 'staging' },
         'mock-user-token',
       );
     });

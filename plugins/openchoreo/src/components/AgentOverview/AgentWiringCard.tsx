@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Box,
+  Button,
   Chip,
   IconButton,
   Tab,
@@ -8,6 +9,7 @@ import {
   Tooltip,
   Typography,
 } from '@material-ui/core';
+import { Link } from '@backstage/core-components';
 import CheckCircleIcon from '@material-ui/icons/CheckCircleOutlined';
 import ScheduleIcon from '@material-ui/icons/Schedule';
 import HelpOutlineIcon from '@material-ui/icons/HelpOutline';
@@ -243,7 +245,8 @@ function EnvironmentWiring({
  * deployed to: the release it runs there, and each model Resource, MCP server
  * (with the tools it may use) and A2A peer of that release, with the address
  * the binding resolved for it or the reason it has not yet. Targets link to
- * their catalog entities.
+ * their catalog entities, and the card links to the Deploy tab, where the
+ * agent is promoted and rolled back.
  */
 export const AgentWiringCard = () => {
   const cardClasses = useOverviewCardStyles();
@@ -339,6 +342,13 @@ export const AgentWiringCard = () => {
       </Box>
       <Box className={cardClasses.content} style={{ gap: 0 }}>
         {body}
+      </Box>
+      <Box className={cardClasses.actions}>
+        <Link to="environments" style={{ textDecoration: 'none' }}>
+          <Button variant="outlined" color="primary" size="small">
+            Go to Deploy
+          </Button>
+        </Link>
       </Box>
     </Card>
   );

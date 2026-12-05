@@ -3,10 +3,11 @@ import { createOkResponse, createErrorResponse } from '@openchoreo/test-utils';
 import { AgentInfoService } from './AgentInfoService';
 
 const mockGET = jest.fn();
+const mockPUT = jest.fn();
 
 jest.mock('@openchoreo/openchoreo-client-node', () => ({
   ...jest.requireActual('@openchoreo/openchoreo-client-node'),
-  createOpenChoreoApiClient: jest.fn(() => ({ GET: mockGET })),
+  createOpenChoreoApiClient: jest.fn(() => ({ GET: mockGET, PUT: mockPUT })),
 }));
 
 const ref = { namespaceName: 'default', agentName: 'support-triage' };
@@ -36,6 +37,39 @@ describe('AgentInfoService', () => {
         params: {
           path: { namespaceName: 'default', agentName: 'support-triage' },
         },
+      },
+    );
+  });
+
+  it('turns auto deploy off, sending the rest of the Agent back as it is', async () => {
+    const agent = {
+      metadata: {
+        name: 'support-triage',
+        namespace: 'default',
+        labels: { team: 'support' },
+        annotations: { 'example.com/owner': 'support-team' },
+      },
+      spec: {
+        owner: { projectName: 'support-desk' },
+        agentType: { kind: 'AgentType', name: 'support-desk-agent' },
+        autoDeploy: true,
+        systemPrompt: { valueFrom: { workloadFile: 'prompt.md' } },
+      },
+      status: { latestRelease: { name: 'support-triage-8bbc496dd' } },
+    };
+    mockGET.mockResolvedValueOnce(createOkResponse(agent));
+    mockPUT.mockResolvedValueOnce(createOkResponse({ ok: true }));
+
+    await expect(
+      createService().setAutoDeploy(ref, false, 'token'),
+    ).resolves.toEqual({ ok: true });
+    expect(mockPUT).toHaveBeenCalledWith(
+      '/api/v1/namespaces/{namespaceName}/agents/{agentName}',
+      {
+        params: {
+          path: { namespaceName: 'default', agentName: 'support-triage' },
+        },
+        body: { ...agent, spec: { ...agent.spec, autoDeploy: false } },
       },
     );
   });

@@ -457,8 +457,24 @@ const endpointApiCard = EntityCardBlueprint.make({
   },
 });
 
-// ─── Agent page cards (kind:agent) ────────────────────────────────────────
-//
+// ─── Agent page tab + cards (kind:agent) ─────────────────────────────────
+
+// On the same path as the Component and Endpoint Deploy tabs, so links to an
+// entity's `/environments` work for every kind.
+const agentDeployEntityContent = EntityContentBlueprint.make({
+  name: 'agent-deploy',
+  params: {
+    path: '/environments',
+    title: 'Deploy',
+    group: 'deploy',
+    filter: isOpenChoreoManagedOfKind('agent'),
+    loader: () =>
+      import('./components/AgentEnvironments').then(m => (
+        <m.AgentEnvironments />
+      )),
+  },
+});
+
 // The Agent Overview layout places these itself; registering them as cards
 // also lets an app turn one off through `app.extensions`. The Definition tab
 // comes from `resourceDefinitionEntityContent`, which covers every managed
@@ -1213,6 +1229,7 @@ export const openChoreoPlugin = createFrontendPlugin({
     endpointRoutingCard,
     endpointDeploymentsCard,
     endpointApiCard,
+    agentDeployEntityContent,
     agentSummaryCard,
     agentWiringCard,
     agentSystemPromptCard,

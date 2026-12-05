@@ -1668,6 +1668,22 @@ export async function createRouter({
     );
   });
 
+  // Turns auto deploy of an Agent on or off, from the Set up pane of its
+  // Deploy tab.
+  router.patch('/agent', requireAuth, async (req, res) => {
+    const { autoDeploy } = req.body;
+    if (typeof autoDeploy !== 'boolean') {
+      throw new InputError('autoDeploy must be a boolean in request body');
+    }
+    res.json(
+      await agentInfoService.setAutoDeploy(
+        requireAgentQuery(req.body),
+        autoDeploy,
+        getUserTokenFromRequest(req),
+      ),
+    );
+  });
+
   router.get('/agent-releases', async (req, res) => {
     res.json({
       items: await agentInfoService.fetchAgentReleases(
@@ -1701,6 +1717,73 @@ export async function createRouter({
       ),
     });
   });
+
+  // The Deploy tab of an Agent: every environment of the project's pipeline
+  // with the binding there, and the routes that deploy, promote, roll back
+  // and undeploy. Bindings are found by owner and environment, not by name.
+  const requireAgentDeployTarget = (source: Record<string, unknown>) => {
+    const { agentName, projectName, namespaceName } = source;
+    if (!agentName || !projectName || !namespaceName) {
+      throw new InputError(
+        'agentName, projectName and namespaceName are required',
+      );
+    }
+    return {
+      agentName: agentName as string,
+      projectName: projectName as string,
+      namespaceName: namespaceName as string,
+    };
+  };
+
+  router.get('/agent-environment-info', async (req, res) => {
+    res.json(
+      await environmentInfoService.fetchAgentEnvironmentInfo(
+        requireAgentDeployTarget(req.query),
+        getUserTokenFromRequest(req),
+      ),
+    );
+  });
+
+  // Deploy, promote or roll back: moves the binding in the environment to
+  // releaseName, or creates one there.
+  router.put('/update-agent-release-binding', requireAuth, async (req, res) => {
+    const { environment, releaseName } = req.body;
+    if (!environment || !releaseName) {
+      throw new InputError(
+        'environment and releaseName are required in request body',
+      );
+    }
+    res.json(
+      await environmentInfoService.updateAgentReleaseBinding(
+        {
+          ...requireAgentDeployTarget(req.body),
+          environment: environment as string,
+          releaseName: releaseName as string,
+        },
+        getUserTokenFromRequest(req),
+      ),
+    );
+  });
+
+  router.delete(
+    '/delete-agent-release-binding',
+    requireAuth,
+    async (req, res) => {
+      const { environment } = req.body;
+      if (!environment) {
+        throw new InputError('environment is required in request body');
+      }
+      res.json(
+        await environmentInfoService.deleteAgentReleaseBinding(
+          {
+            ...requireAgentDeployTarget(req.body),
+            environment: environment as string,
+          },
+          getUserTokenFromRequest(req),
+        ),
+      );
+    },
+  );
 
   // The parameters schema of an (Cluster)EndpointType, for the configure
   // page's Endpoint parameters form.

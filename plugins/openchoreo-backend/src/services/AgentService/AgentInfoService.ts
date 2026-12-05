@@ -68,6 +68,38 @@ export class AgentInfoService {
     return result.data;
   }
 
+  /**
+   * Turns auto deploy of an Agent on or off. With it on, the Agent controller
+   * cuts a release for each change and keeps the first environment on the
+   * latest release, so that environment cannot be rolled back. The API
+   * replaces the spec, labels and annotations of an Agent on update, so the
+   * Agent is read afresh and sent back whole, with only spec.autoDeploy
+   * changed.
+   */
+  async setAutoDeploy(
+    ref: AgentRef,
+    autoDeploy: boolean,
+    token?: string,
+  ): Promise<AgentResource> {
+    const client = this.client(token);
+    const path = { namespaceName: ref.namespaceName, agentName: ref.agentName };
+    const current = await client.GET(
+      '/api/v1/namespaces/{namespaceName}/agents/{agentName}',
+      { params: { path } },
+    );
+    assertApiResponse(current, 'fetch agent');
+
+    const result = await client.PUT(
+      '/api/v1/namespaces/{namespaceName}/agents/{agentName}',
+      {
+        params: { path },
+        body: { ...current.data, spec: { ...current.data.spec!, autoDeploy } },
+      },
+    );
+    assertApiResponse(result, 'update agent');
+    return result.data;
+  }
+
   /** Returns the agent's AgentReleases, newest first. */
   async fetchAgentReleases(
     ref: AgentRef,

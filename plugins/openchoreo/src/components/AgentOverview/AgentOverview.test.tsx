@@ -189,6 +189,15 @@ describe('AgentWiringCard', () => {
     ).toBeInTheDocument();
   });
 
+  it('links to the Deploy tab', () => {
+    renderCard(<AgentWiringCard />);
+
+    expect(screen.getByRole('link', { name: 'Go to Deploy' })).toHaveAttribute(
+      'href',
+      'environments',
+    );
+  });
+
   it('shows the reason a peer is pending', () => {
     withEnvironments([
       environment({
