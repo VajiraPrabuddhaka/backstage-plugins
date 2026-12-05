@@ -112,6 +112,8 @@ export const CHOREO_LABELS = {
   SYSTEM: 'openchoreo.io/system',
   WORKFLOW_PROJECT: 'openchoreo.dev/project',
   WORKFLOW_COMPONENT: 'openchoreo.dev/component',
+  // Set on the build runs of an Agent, in place of WORKFLOW_COMPONENT.
+  WORKFLOW_AGENT: 'openchoreo.dev/agent',
   WORKFLOW_RELEASE_LINE: 'openchoreo.dev/release-line',
   WORKFLOW_TYPE: 'openchoreo.dev/workflow-type',
   // Marks a SecretReference's category (e.g. git credentials).

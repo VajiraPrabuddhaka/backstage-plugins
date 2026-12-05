@@ -2,6 +2,8 @@ import { useEntity } from '@backstage/plugin-catalog-react';
 import { stringifyEntityRef } from '@backstage/catalog-model';
 import { usePermission } from '@backstage/plugin-permission-react';
 import {
+  openchoreoAgentBuildPermission,
+  openchoreoAgentViewBuildsPermission,
   openchoreoComponentBuildPermission,
   openchoreoComponentViewBuildsPermission,
 } from '@openchoreo/backstage-plugin-common';
@@ -36,6 +38,11 @@ export interface UseBuildPermissionResult {
  * Hook for checking if the current user has permission to trigger builds
  * for the current entity.
  *
+ * A Component is checked against `openchoreo.component.build` and
+ * `.viewbuilds`, and an Agent against `openchoreo.agent.build` and
+ * `.viewbuilds`. Both map to `workflowrun:create` and `workflowrun:view` on the
+ * entity's project.
+ *
  * Must be used within an EntityProvider context.
  *
  * @param workflow - Optional workflow `{ name, kind }`. When supplied, the
@@ -64,15 +71,23 @@ export const useBuildPermission = (
   workflow?: WorkflowContext,
 ): UseBuildPermissionResult => {
   const { entity } = useEntity();
+  const isAgent = entity.kind.toLowerCase() === 'agent';
+  const buildPermission = isAgent
+    ? openchoreoAgentBuildPermission
+    : openchoreoComponentBuildPermission;
+  const viewBuildsPermission = isAgent
+    ? openchoreoAgentViewBuildsPermission
+    : openchoreoComponentViewBuildsPermission;
+
   const { allowed: canBuild, loading: triggerLoading } =
     useWorkflowScopedPermission({
-      permission: openchoreoComponentBuildPermission,
+      permission: buildPermission,
       resourceRef: stringifyEntityRef(entity),
       workflow,
     });
 
   const { allowed: canView, loading: viewLoading } = usePermission({
-    permission: openchoreoComponentViewBuildsPermission,
+    permission: viewBuildsPermission,
     resourceRef: stringifyEntityRef(entity),
   });
 
@@ -83,7 +98,9 @@ export const useBuildPermission = (
 
   const viewBuildDeniedTooltip =
     !canView && !viewLoading
-      ? 'You do not have permission to view builds of this component'
+      ? `You do not have permission to view builds of this ${
+          isAgent ? 'agent' : 'component'
+        }`
       : '';
 
   return {
@@ -93,7 +110,7 @@ export const useBuildPermission = (
     viewLoading,
     triggerBuildDeniedTooltip,
     viewBuildDeniedTooltip,
-    viewPermissionName: openchoreoComponentViewBuildsPermission.name,
-    triggerPermissionName: openchoreoComponentBuildPermission.name,
+    viewPermissionName: viewBuildsPermission.name,
+    triggerPermissionName: buildPermission.name,
   };
 };

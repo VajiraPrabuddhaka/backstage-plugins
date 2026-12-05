@@ -92,7 +92,7 @@ export const RunMetadataContent = ({
     workflowRun: workflowRunDetails,
     loading,
     error,
-  } = useWorkflowRun(build.name);
+  } = useWorkflowRun(build.name, build);
 
   const gitValues = useMemo(
     () => extractGitFieldValues(build.parameters, gitFieldMapping ?? {}),

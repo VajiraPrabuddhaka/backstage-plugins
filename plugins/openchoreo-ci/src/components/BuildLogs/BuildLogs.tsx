@@ -227,6 +227,7 @@ export const LogsContent = ({ build }: LogsContentProps) => {
           {
             step: activeStepName,
             sinceSeconds: useSinceSeconds ? 20 : undefined,
+            agentName: build.agentName,
           },
         );
 

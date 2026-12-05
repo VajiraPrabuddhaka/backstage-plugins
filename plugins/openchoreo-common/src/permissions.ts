@@ -462,6 +462,27 @@ export const openchoreoAgentDeletePermission = createPermission({
 });
 
 /**
+ * Permission to start a build of an agent from its spec.workflow. It maps to
+ * `workflowrun:create`, checked on the agent's project, as for a component.
+ * Resource-based: requires the specific entity context.
+ */
+export const openchoreoAgentBuildPermission = createPermission({
+  name: 'openchoreo.agent.build',
+  attributes: { action: 'update' },
+  resourceType: OPENCHOREO_RESOURCE_TYPE_NAMESPACED_RESOURCE,
+});
+
+/**
+ * Permission to view the build runs of an agent, their logs and events.
+ * Resource-based: requires the specific entity context.
+ */
+export const openchoreoAgentViewBuildsPermission = createPermission({
+  name: 'openchoreo.agent.viewbuilds',
+  attributes: { action: 'update' },
+  resourceType: OPENCHOREO_RESOURCE_TYPE_NAMESPACED_RESOURCE,
+});
+
+/**
  * Permission to update a trait.
  * Resource-based: requires the specific entity context.
  */
@@ -1370,6 +1391,8 @@ export const openchoreoPermissions = [
   openchoreoEndpointTypeDeletePermission,
   openchoreoAgentUpdatePermission,
   openchoreoAgentDeletePermission,
+  openchoreoAgentBuildPermission,
+  openchoreoAgentViewBuildsPermission,
   openchoreoTraitUpdatePermission,
   openchoreoTraitDeletePermission,
   openchoreoWorkflowUpdatePermission,
@@ -1511,6 +1534,8 @@ export const OPENCHOREO_PERMISSION_TO_ACTION: Record<string, string> = {
   'openchoreo.endpointtype.delete': 'endpointtype:delete',
   'openchoreo.agent.update': 'agent:update',
   'openchoreo.agent.delete': 'agent:delete',
+  'openchoreo.agent.build': 'workflowrun:create',
+  'openchoreo.agent.viewbuilds': 'workflowrun:view',
   'openchoreo.resource.delete': 'resource:delete',
   'openchoreo.trait.update': 'trait:update',
   'openchoreo.trait.delete': 'trait:delete',

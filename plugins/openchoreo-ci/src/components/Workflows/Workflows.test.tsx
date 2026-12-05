@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { TestApiProvider } from '@backstage/test-utils';
 import { EntityProvider } from '@backstage/plugin-catalog-react';
@@ -89,6 +89,8 @@ jest.mock('@openchoreo/backstage-plugin-common', () => ({
   },
   CHOREO_ANNOTATIONS: {
     NAMESPACE: 'openchoreo.io/namespace',
+    PROJECT: 'openchoreo.io/project',
+    AGENT: 'openchoreo.io/agent',
   },
   filterEmptyObjectProperties: (obj: any) => obj,
 }));
@@ -148,7 +150,25 @@ jest.mock('../BuildWithParamsDialog', () => ({
 // trigger infinite re-renders.
 const testEntity = mockComponentEntity();
 
-function renderWithRouter(ui: React.ReactElement) {
+const agentEntity = {
+  apiVersion: 'backstage.io/v1alpha1',
+  kind: 'Agent',
+  metadata: {
+    name: 'billing-agent',
+    namespace: 'default',
+    annotations: {
+      'openchoreo.io/namespace': 'default',
+      'openchoreo.io/project': 'support-desk',
+      'openchoreo.io/agent': 'billing-agent',
+    },
+  },
+  spec: {},
+};
+
+function renderWithRouter(
+  ui: React.ReactElement,
+  entity: typeof testEntity | typeof agentEntity = testEntity,
+) {
   return render(
     <MemoryRouter>
       <TestApiProvider
@@ -158,7 +178,7 @@ function renderWithRouter(ui: React.ReactElement) {
           [openChoreoFetchApiRef, mockFetchApi],
         ]}
       >
-        <EntityProvider entity={testEntity}>{ui}</EntityProvider>
+        <EntityProvider entity={entity as any}>{ui}</EntityProvider>
       </TestApiProvider>
     </MemoryRouter>,
   );
@@ -240,6 +260,7 @@ describe('Workflows', () => {
           parameters: {},
         },
       },
+      workflow: { name: 'my-workflow', kind: 'Workflow', parameters: {} },
       loading: false,
       error: null,
       fetchBuilds: jest.fn(),
@@ -277,6 +298,101 @@ describe('Workflows', () => {
 
     expect(screen.getByTestId('empty-state')).toBeInTheDocument();
     expect(screen.getByText('Workflows Not Available')).toBeInTheDocument();
+  });
+
+  describe('on an Agent', () => {
+    const agentWorkflow = {
+      kind: 'ClusterWorkflow' as const,
+      name: 'dockerfile-builder',
+      parameters: { repository: { url: 'https://github.com/acme/desk' } },
+    };
+    const agentData = (overrides: Record<string, unknown> = {}) => ({
+      builds: [
+        {
+          name: 'billing-agent-build-01',
+          uuid: 'uuid-1',
+          componentName: '',
+          agentName: 'billing-agent',
+          projectName: 'support-desk',
+          namespaceName: 'default',
+          status: 'Succeeded',
+          createdAt: '2026-12-05T07:12:00Z',
+        },
+      ],
+      componentDetails: null,
+      workflow: agentWorkflow,
+      loading: false,
+      error: null,
+      fetchBuilds: jest.fn(),
+      fetchComponentDetails: jest.fn(),
+      ...overrides,
+    });
+
+    it('starts a build of the agent from its workflow', async () => {
+      const data = agentData();
+      mockUseWorkflowData.mockReturnValue(data);
+
+      renderWithRouter(<Workflows />, agentEntity);
+
+      expect(screen.getByText('1 build(s)')).toBeInTheDocument();
+      // One Build button: an agent is built as its spec.workflow says.
+      expect(screen.queryByTestId('split-button')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Build' }));
+
+      await waitFor(() =>
+        expect(mockFetchApi.fetch).toHaveBeenCalledWith(
+          'http://localhost/agent-builds',
+          expect.objectContaining({
+            method: 'POST',
+            body: JSON.stringify({
+              namespaceName: 'default',
+              agentName: 'billing-agent',
+            }),
+          }),
+        ),
+      );
+    });
+
+    it('does not offer to build without permission', () => {
+      mockUseWorkflowData.mockReturnValue(agentData());
+      mockUseBuildPermission.mockReturnValue({
+        ...defaultBuildPermission,
+        canBuild: false,
+        triggerBuildDeniedTooltip:
+          'You do not have permission to trigger builds',
+      });
+
+      renderWithRouter(<Workflows />, agentEntity);
+
+      expect(screen.getByRole('button', { name: 'Build' })).toBeDisabled();
+    });
+
+    it('explains an agent without a build workflow', () => {
+      mockUseWorkflowData.mockReturnValue(agentData({ workflow: undefined }));
+
+      renderWithRouter(<Workflows />, agentEntity);
+
+      expect(screen.getByText('Workflows Not Available')).toBeInTheDocument();
+      expect(
+        screen.getByText(/This agent has no build workflow/),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Build' })).toBeNull();
+    });
+
+    it('leaves the workflow configuration to the Agent', () => {
+      mockUseWorkflowData.mockReturnValue(agentData());
+      mockUseWorkflowRouting.mockReturnValue({
+        ...defaultRoutingState,
+        state: { ...defaultRoutingState.state, tab: 'configurations' },
+      });
+
+      renderWithRouter(<Workflows />, agentEntity);
+
+      expect(screen.getByTestId('overview-tab')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /Edit Configurations/ }),
+      ).toBeNull();
+    });
   });
 
   it('shows error panel when workflow data has an error', () => {

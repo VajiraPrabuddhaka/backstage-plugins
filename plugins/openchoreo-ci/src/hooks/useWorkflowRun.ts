@@ -4,6 +4,7 @@ import {
   useComponentEntityDetails,
   useOpenChoreoQuery,
 } from '@openchoreo/backstage-plugin-react';
+import type { ModelsBuild } from '@openchoreo/backstage-plugin-common';
 
 export interface WorkflowRunDetails {
   name: string;
@@ -34,9 +35,14 @@ interface UseWorkflowRunResult {
 /**
  * Hook for fetching workflow run details including parameters
  * @param runName - The name of the workflow run to fetch
+ * @param build - The run as the runs list has it. An agent's build run is
+ *   read for its agent; any other for the current component entity.
  * @returns Workflow run details, loading state, error, and refetch function
  */
-export function useWorkflowRun(runName?: string): UseWorkflowRunResult {
+export function useWorkflowRun(
+  runName?: string,
+  build?: Pick<ModelsBuild, 'agentName' | 'projectName' | 'namespaceName'>,
+): UseWorkflowRunResult {
   const discoveryApi = useApi(discoveryApiRef);
   const fetchApi = useApi(openChoreoFetchApiRef);
   const { getEntityDetails } = useComponentEntityDetails();
@@ -45,18 +51,30 @@ export function useWorkflowRun(runName?: string): UseWorkflowRunResult {
     useOpenChoreoQuery<WorkflowRunDetails>(
       ['workflow-run', runName ?? null],
       async () => {
-        const { componentName, projectName, namespaceName } =
-          await getEntityDetails();
+        // The backend checks the run belongs to the component or agent.
+        let owner: Record<string, string>;
+        let projectName: string;
+        let namespaceName: string;
+        if (build?.agentName) {
+          owner = { agentName: build.agentName };
+          projectName = build.projectName;
+          namespaceName = build.namespaceName;
+        } else {
+          const component = await getEntityDetails();
+          owner = { componentName: component.componentName };
+          projectName = component.projectName;
+          namespaceName = component.namespaceName;
+        }
         const baseUrl = await discoveryApi.getBaseUrl('openchoreo-ci-backend');
+        const params = new URLSearchParams({
+          ...owner,
+          projectName,
+          namespaceName,
+          runName: runName as string,
+        });
 
         const response = await fetchApi.fetch(
-          `${baseUrl}/workflow-run?componentName=${encodeURIComponent(
-            componentName,
-          )}&projectName=${encodeURIComponent(
-            projectName,
-          )}&namespaceName=${encodeURIComponent(
-            namespaceName,
-          )}&runName=${encodeURIComponent(runName as string)}`,
+          `${baseUrl}/workflow-run?${params.toString()}`,
         );
 
         if (!response.ok) {

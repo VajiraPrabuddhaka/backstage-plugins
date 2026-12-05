@@ -7,6 +7,7 @@ import {
   useReleaseLine,
 } from '@openchoreo/backstage-plugin-react';
 import type {
+  ComponentWorkflowConfigResponse,
   ModelsBuild,
   ModelsCompleteComponent,
 } from '@openchoreo/backstage-plugin-common';
@@ -15,6 +16,7 @@ import {
   isSameReleaseLine,
 } from '@openchoreo/backstage-plugin-common';
 import { useOpenChoreoQuery } from '@openchoreo/backstage-plugin-react';
+import { agentEntityDetails, isAgentEntity } from '../utils/buildOwner';
 
 const POLLING_INTERVAL = 5000; // 5 seconds
 
@@ -39,6 +41,9 @@ function hasActiveBuilds(builds?: ModelsBuild[]): boolean {
  * the UI shows "Workflows Not Available" instead of an error), while a failed
  * builds fetch surfaces in `error`. Only the builds query polls, and only while
  * a build is active.
+ *
+ * On an Agent entity the hook reads the Agent and its build runs instead:
+ * `workflow` is the Agent's spec.workflow, and `componentDetails` stays null.
  */
 export function useWorkflowData() {
   const { entity } = useEntity();
@@ -47,6 +52,7 @@ export function useWorkflowData() {
   const { getEntityDetails } = useComponentEntityDetails();
   const entityRef = stringifyEntityRef(entity);
   const { releaseLine } = useReleaseLine();
+  const isAgent = isAgentEntity(entity);
 
   const { data: componentDetails, refetch: refetchComponentDetails } =
     useOpenChoreoQuery<ModelsCompleteComponent | null>(
@@ -73,6 +79,34 @@ export function useWorkflowData() {
           return null;
         }
       },
+      { enabled: !isAgent },
+    );
+
+  // An agent is built from its spec.workflow; like the component details, a
+  // failed read degrades to "no workflow" rather than an error.
+  const { data: agentWorkflow, refetch: refetchAgentWorkflow } =
+    useOpenChoreoQuery<ComponentWorkflowConfigResponse | null>(
+      ['workflow-data', 'agent', entityRef],
+      async () => {
+        try {
+          const { agentName, namespaceName } = agentEntityDetails(entity);
+          const baseUrl = await discoveryApi.getBaseUrl('openchoreo');
+          const response = await fetchApi.fetch(
+            `${baseUrl}/agent?namespaceName=${encodeURIComponent(
+              namespaceName,
+            )}&agentName=${encodeURIComponent(agentName)}`,
+          );
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+          }
+          const agent = await response.json();
+          return (agent?.spec?.workflow ??
+            null) as ComponentWorkflowConfigResponse | null;
+        } catch {
+          return null;
+        }
+      },
+      { enabled: isAgent },
     );
 
   const {
@@ -84,6 +118,28 @@ export function useWorkflowData() {
   } = useOpenChoreoQuery<ModelsBuild[]>(
     ['workflow-data', 'builds', entityRef, releaseLine ?? ''],
     async () => {
+      if (isAgent) {
+        // The CI backend reads the agent's own build runs, already in the
+        // ModelsBuild shape.
+        const { agentName, namespaceName } = agentEntityDetails(entity);
+        const baseUrl = await discoveryApi.getBaseUrl('openchoreo-ci-backend');
+        const params = new URLSearchParams({ namespaceName, agentName });
+        const response = await fetchApi.fetch(
+          `${baseUrl}/agent-builds?${params.toString()}`,
+        );
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        const runs: Array<
+          ModelsBuild & { workflow?: { parameters?: Record<string, unknown> } }
+        > = await response.json();
+        // The runs list reads the commit off the run's workflow parameters.
+        return runs.map(run => ({
+          ...run,
+          parameters: run.parameters ?? run.workflow?.parameters,
+        }));
+      }
+
       const { componentName, projectName, namespaceName } =
         await getEntityDetails();
       const baseUrl = await discoveryApi.getBaseUrl(
@@ -130,6 +186,13 @@ export function useWorkflowData() {
   return {
     builds: builds ?? [],
     componentDetails: componentDetails ?? null,
+    /**
+     * The workflow the entity builds with: the component's workflow, or the
+     * agent's spec.workflow. Undefined for one built elsewhere.
+     */
+    workflow: isAgent
+      ? agentWorkflow ?? undefined
+      : componentDetails?.componentWorkflow,
     // Gate the card skeleton on the builds fetch (the primary content); the
     // component-details query degrades to null silently and shouldn't hold the
     // whole card on a skeleton.
@@ -140,7 +203,7 @@ export function useWorkflowData() {
       await refetchBuildsQuery();
     },
     fetchComponentDetails: async () => {
-      await refetchComponentDetails();
+      await (isAgent ? refetchAgentWorkflow() : refetchComponentDetails());
     },
   };
 }

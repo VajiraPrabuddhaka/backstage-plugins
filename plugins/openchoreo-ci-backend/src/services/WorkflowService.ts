@@ -1,4 +1,5 @@
 import { LoggerService } from '@backstage/backend-plugin-api';
+import { InputError } from '@backstage/errors';
 import {
   createOpenChoreoApiClient,
   createObservabilityClientWithUrl,
@@ -20,6 +21,22 @@ import {
 } from '../types';
 
 type ModelsBuild = ComponentWorkflowRunResponse;
+
+/**
+ * What a build run builds: a Component, whose runs are labeled with
+ * openchoreo.dev/component, or an Agent, whose runs are labeled with
+ * openchoreo.dev/agent.
+ */
+export interface BuildOwner {
+  kind: 'component' | 'agent';
+  name: string;
+}
+
+function ownerLabel(owner: BuildOwner): string {
+  return owner.kind === 'agent'
+    ? CHOREO_LABELS.WORKFLOW_AGENT
+    : CHOREO_LABELS.WORKFLOW_COMPONENT;
+}
 
 type WorkflowRunStatusResponse = ComponentWorkflowRunStatusResponse;
 
@@ -79,6 +96,9 @@ function transformWorkflowRun(run: any): ModelsBuild {
     name: run.metadata?.name ?? '',
     uuid: run.metadata?.uid ?? '',
     componentName: labels[CHOREO_LABELS.WORKFLOW_COMPONENT] ?? '',
+    ...(labels[CHOREO_LABELS.WORKFLOW_AGENT]
+      ? { agentName: labels[CHOREO_LABELS.WORKFLOW_AGENT] }
+      : {}),
     projectName: labels[CHOREO_LABELS.WORKFLOW_PROJECT] ?? '',
     namespaceName: run.metadata?.namespace ?? '',
     status,
@@ -99,8 +119,8 @@ function transformWorkflowRun(run: any): ModelsBuild {
 }
 
 export class ObservabilityNotConfiguredError extends Error {
-  constructor(componentName: string) {
-    super(`Build logs are not available for component ${componentName}`);
+  constructor(ownerName: string) {
+    super(`Build logs are not available for ${ownerName}`);
     this.name = 'ObservabilityNotConfiguredError';
   }
 }
@@ -176,12 +196,12 @@ export class WorkflowService {
   async getWorkflowRun(
     namespaceName: string,
     projectName: string,
-    componentName: string,
+    owner: BuildOwner,
     runName: string,
     token?: string,
   ): Promise<any> {
     this.logger.debug(
-      `Fetching workflow run: ${runName} for component: ${componentName} in project: ${projectName}, namespace: ${namespaceName}`,
+      `Fetching workflow run: ${runName} for ${owner.kind}: ${owner.name} in project: ${projectName}, namespace: ${namespaceName}`,
     );
 
     try {
@@ -204,11 +224,11 @@ export class WorkflowService {
 
       const runLabels = (data as any).metadata?.labels ?? {};
       if (
-        runLabels[CHOREO_LABELS.WORKFLOW_COMPONENT] !== componentName ||
+        runLabels[ownerLabel(owner)] !== owner.name ||
         runLabels[CHOREO_LABELS.WORKFLOW_PROJECT] !== projectName
       ) {
         throw new Error(
-          `Workflow run ${runName} does not belong to component ${componentName} in project ${projectName}`,
+          `Workflow run ${runName} does not belong to ${owner.kind} ${owner.name} in project ${projectName}`,
         );
       }
 
@@ -216,7 +236,7 @@ export class WorkflowService {
       return transformWorkflowRun(data);
     } catch (error) {
       this.logger.error(
-        `Failed to fetch workflow run ${runName} for component ${componentName}: ${error}`,
+        `Failed to fetch workflow run ${runName} for ${owner.kind} ${owner.name}: ${error}`,
       );
       throw error;
     }
@@ -225,6 +245,7 @@ export class WorkflowService {
   async getWorkflowRunStatus(
     namespaceName: string,
     projectName: string,
+    /** The component or agent the run builds, for log lines. */
     componentName: string,
     runName: string,
     token?: string,
@@ -348,6 +369,73 @@ export class WorkflowService {
       );
       throw error;
     }
+  }
+
+  /**
+   * Lists the build runs of an Agent: the runs labeled with the agent and its
+   * project, which the API pages by cursor.
+   */
+  async fetchAgentBuilds(
+    namespaceName: string,
+    agentName: string,
+    token?: string,
+  ): Promise<ModelsBuild[]> {
+    this.logger.debug(
+      `Fetching build runs of agent ${agentName} in namespace ${namespaceName}`,
+    );
+    const client = createOpenChoreoApiClient({
+      baseUrl: this.baseUrl,
+      token,
+      logger: this.logger,
+    });
+    const runs = await fetchAllPages(cursor =>
+      client
+        .GET(
+          '/api/v1/namespaces/{namespaceName}/agents/{agentName}/workflowruns',
+          {
+            params: {
+              path: { namespaceName, agentName },
+              query: { limit: 100, cursor },
+            },
+          },
+        )
+        .then(res => {
+          assertApiResponse(res, 'fetch agent build runs');
+          return res.data;
+        }),
+    );
+    return runs.map(transformWorkflowRun);
+  }
+
+  /**
+   * Starts a build of an Agent from its spec.workflow, with the parameters
+   * the Agent sets. The API refuses an agent without a workflow with a 422,
+   * which is reported as a bad request.
+   */
+  async triggerAgentBuild(
+    namespaceName: string,
+    agentName: string,
+    token?: string,
+  ): Promise<ModelsBuild> {
+    this.logger.info(
+      `Triggering a build of agent ${agentName} in namespace ${namespaceName}`,
+    );
+    const client = createOpenChoreoApiClient({
+      baseUrl: this.baseUrl,
+      token,
+      logger: this.logger,
+    });
+    const result = await client.POST(
+      '/api/v1/namespaces/{namespaceName}/agents/{agentName}/workflowruns',
+      { params: { path: { namespaceName, agentName } } },
+    );
+    if (result.response.status === 422) {
+      throw new InputError(
+        `Agent ${agentName} has no build workflow (spec.workflow)`,
+      );
+    }
+    assertApiResponse(result, 'start an agent build');
+    return transformWorkflowRun(result.data);
   }
 
   async fetchBuildLogs(

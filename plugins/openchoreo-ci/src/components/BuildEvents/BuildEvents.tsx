@@ -164,6 +164,7 @@ export const EventsContent = ({ build }: EventsContentProps) => {
           build.name,
           activeStepName,
           statusState.hasLiveObservability,
+          { agentName: build.agentName },
         );
 
         if (cancelled) {

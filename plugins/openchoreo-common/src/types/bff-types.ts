@@ -282,7 +282,10 @@ export interface ClusterWorkflowResponse {
 export interface ComponentWorkflowRunResponse {
   name: string;
   uuid: string;
+  /** The component the run builds; empty for an agent's build run. */
   componentName: string;
+  /** The agent the run builds, for an agent's build run. */
+  agentName?: string;
   projectName: string;
   namespaceName: string;
   commit?: string;
@@ -400,7 +403,10 @@ export interface ComponentWorkflowRunEventEntry {
 export interface BuildResponse {
   name: string;
   uuid: string;
+  /** The component the run builds; empty for an agent's build run. */
   componentName: string;
+  /** The agent the run builds, for an agent's build run. */
+  agentName?: string;
   projectName: string;
   namespaceName: string;
   commit?: string;

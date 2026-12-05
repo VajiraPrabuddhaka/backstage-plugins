@@ -11,6 +11,8 @@ import {
   openchoreoNotificationChannelDeletePermission,
   openchoreoAgentUpdatePermission,
   openchoreoAgentDeletePermission,
+  openchoreoAgentBuildPermission,
+  openchoreoAgentViewBuildsPermission,
   openchoreoAgentReleaseBindingCreatePermission,
   openchoreoAgentReleaseBindingUpdatePermission,
   openchoreoAgentReleaseBindingDeletePermission,
@@ -174,6 +176,8 @@ describe('Agent permissions', () => {
   const agentPermissions = [
     openchoreoAgentUpdatePermission,
     openchoreoAgentDeletePermission,
+    openchoreoAgentBuildPermission,
+    openchoreoAgentViewBuildsPermission,
     openchoreoAgentReleaseBindingCreatePermission,
     openchoreoAgentReleaseBindingUpdatePermission,
     openchoreoAgentReleaseBindingDeletePermission,
@@ -183,6 +187,8 @@ describe('Agent permissions', () => {
     expect(agentPermissions.map(p => [p.name, p.attributes.action])).toEqual([
       ['openchoreo.agent.update', 'update'],
       ['openchoreo.agent.delete', 'delete'],
+      ['openchoreo.agent.build', 'update'],
+      ['openchoreo.agent.viewbuilds', 'update'],
       ['openchoreo.agentreleasebinding.create', 'create'],
       ['openchoreo.agentreleasebinding.update', 'update'],
       ['openchoreo.agentreleasebinding.delete', 'delete'],
@@ -203,6 +209,9 @@ describe('Agent permissions', () => {
     expect(OPENCHOREO_PERMISSION_TO_ACTION).toMatchObject({
       'openchoreo.agent.update': 'agent:update',
       'openchoreo.agent.delete': 'agent:delete',
+      // Builds of an agent are workflow runs, as a component's are.
+      'openchoreo.agent.build': 'workflowrun:create',
+      'openchoreo.agent.viewbuilds': 'workflowrun:view',
       'openchoreo.agentreleasebinding.create': 'agentreleasebinding:create',
       'openchoreo.agentreleasebinding.update': 'agentreleasebinding:update',
       'openchoreo.agentreleasebinding.delete': 'agentreleasebinding:delete',

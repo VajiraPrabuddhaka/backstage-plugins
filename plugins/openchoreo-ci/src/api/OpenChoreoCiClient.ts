@@ -11,6 +11,7 @@ import type {
   WorkflowSchemaResponse,
   WorkflowRunEventEntry,
 } from './OpenChoreoCiClientApi';
+import { buildOwnerParams } from '../utils/buildOwner';
 
 // ============================================
 // Entity Metadata Utilities
@@ -132,7 +133,7 @@ export class OpenChoreoCiClient implements OpenChoreoCiClientApi {
     build: ModelsBuild,
   ): Promise<WorkflowRunStatusResponse> {
     if (
-      !build.componentName ||
+      !(build.componentName || build.agentName) ||
       !build.name ||
       !build.projectName ||
       !build.namespaceName
@@ -144,7 +145,7 @@ export class OpenChoreoCiClient implements OpenChoreoCiClientApi {
 
     return this.apiFetch<WorkflowRunStatusResponse>('/workflow-run-status', {
       params: {
-        componentName: build.componentName,
+        ...buildOwnerParams(build),
         projectName: build.projectName,
         namespaceName: build.namespaceName,
         runName: build.name,
@@ -158,12 +159,16 @@ export class OpenChoreoCiClient implements OpenChoreoCiClientApi {
     componentName: string,
     runName: string,
     hasLiveObservability: boolean,
-    options?: { step?: string; sinceSeconds?: number },
+    options?: { step?: string; sinceSeconds?: number; agentName?: string },
   ): Promise<ComponentLogEntry[]> {
-    if (!namespaceName || !projectName || !componentName || !runName) {
+    const agentName = options?.agentName;
+    if (!namespaceName || !projectName || !(componentName || agentName)) {
       throw new Error(
-        'namespaceName, projectName, componentName and runName are required fields for fetching workflow run logs',
+        'namespaceName, projectName, componentName or agentName and runName are required fields for fetching workflow run logs',
       );
+    }
+    if (!runName) {
+      throw new Error('runName is required for fetching workflow run logs');
     }
 
     const baseUrl = await this.discovery.getBaseUrl('openchoreo-ci-backend');
@@ -171,7 +176,8 @@ export class OpenChoreoCiClient implements OpenChoreoCiClientApi {
 
     url.searchParams.set('namespaceName', namespaceName);
     url.searchParams.set('projectName', projectName);
-    url.searchParams.set('componentName', componentName);
+    if (agentName) url.searchParams.set('agentName', agentName);
+    else url.searchParams.set('componentName', componentName);
     url.searchParams.set('runName', runName);
     url.searchParams.set(
       'hasLiveObservability',
@@ -204,10 +210,18 @@ export class OpenChoreoCiClient implements OpenChoreoCiClientApi {
     runName: string,
     step: string,
     hasLiveObservability: boolean,
+    options?: { agentName?: string },
   ): Promise<WorkflowRunEventEntry[]> {
-    if (!namespaceName || !projectName || !componentName || !runName || !step) {
+    const agentName = options?.agentName;
+    if (
+      !namespaceName ||
+      !projectName ||
+      !(componentName || agentName) ||
+      !runName ||
+      !step
+    ) {
       throw new Error(
-        'namespaceName, projectName, componentName, runName and step are required fields for fetching workflow run events',
+        'namespaceName, projectName, componentName or agentName, runName and step are required fields for fetching workflow run events',
       );
     }
 
@@ -216,7 +230,8 @@ export class OpenChoreoCiClient implements OpenChoreoCiClientApi {
 
     url.searchParams.set('namespaceName', namespaceName);
     url.searchParams.set('projectName', projectName);
-    url.searchParams.set('componentName', componentName);
+    if (agentName) url.searchParams.set('agentName', agentName);
+    else url.searchParams.set('componentName', componentName);
     url.searchParams.set('runName', runName);
     url.searchParams.set(
       'hasLiveObservability',

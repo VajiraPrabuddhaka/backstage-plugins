@@ -1,7 +1,11 @@
 import { InputError } from '@backstage/errors';
 import express from 'express';
 import Router from 'express-promise-router';
-import { WorkflowService, ObservabilityNotConfiguredError } from './services';
+import {
+  WorkflowService,
+  ObservabilityNotConfiguredError,
+  type BuildOwner,
+} from './services';
 import {
   OpenChoreoTokenService,
   createUserTokenMiddleware,
@@ -27,6 +31,18 @@ export async function createRouter({
   // Middleware to require authentication for mutating operations
   // When auth is enabled, POST/PUT/PATCH/DELETE operations require a valid user token
   const requireAuth = createRequireAuthMiddleware(tokenService, authEnabled);
+
+  // What a run builds: a Component (componentName) or an Agent (agentName).
+  // The run routes below serve both.
+  const ownerOf = (query: Record<string, unknown>): BuildOwner | undefined => {
+    if (typeof query.componentName === 'string' && query.componentName) {
+      return { kind: 'component', name: query.componentName };
+    }
+    if (typeof query.agentName === 'string' && query.agentName) {
+      return { kind: 'agent', name: query.agentName };
+    }
+    return undefined;
+  };
 
   router.get('/builds', async (req, res) => {
     const { componentName, projectName, namespaceName } = req.query;
@@ -71,12 +87,48 @@ export async function createRouter({
     );
   });
 
-  router.get('/workflow-run', async (req, res) => {
-    const { componentName, projectName, namespaceName, runName } = req.query;
+  // The build runs of an Agent, and a route that starts one from the Agent's
+  // spec.workflow.
+  const requireAgent = (source: Record<string, unknown>) => {
+    const { namespaceName, agentName } = source;
+    if (!namespaceName || !agentName) {
+      throw new InputError('namespaceName and agentName are required');
+    }
+    return {
+      namespaceName: namespaceName as string,
+      agentName: agentName as string,
+    };
+  };
 
-    if (!componentName || !projectName || !namespaceName || !runName) {
+  router.get('/agent-builds', async (req, res) => {
+    const { namespaceName, agentName } = requireAgent(req.query);
+    res.json(
+      await workflowService.fetchAgentBuilds(
+        namespaceName,
+        agentName,
+        getUserTokenFromRequest(req),
+      ),
+    );
+  });
+
+  router.post('/agent-builds', requireAuth, async (req, res) => {
+    const { namespaceName, agentName } = requireAgent(req.body);
+    res.json(
+      await workflowService.triggerAgentBuild(
+        namespaceName,
+        agentName,
+        getUserTokenFromRequest(req),
+      ),
+    );
+  });
+
+  router.get('/workflow-run', async (req, res) => {
+    const { projectName, namespaceName, runName } = req.query;
+    const owner = ownerOf(req.query);
+
+    if (!owner || !projectName || !namespaceName || !runName) {
       throw new InputError(
-        'componentName, projectName, namespaceName and runName are required query parameters',
+        'componentName or agentName, projectName, namespaceName and runName are required query parameters',
       );
     }
 
@@ -86,7 +138,7 @@ export async function createRouter({
       await workflowService.getWorkflowRun(
         namespaceName as string,
         projectName as string,
-        componentName as string,
+        owner,
         runName as string,
         userToken,
       ),
@@ -94,11 +146,12 @@ export async function createRouter({
   });
 
   router.get('/workflow-run-status', async (req, res) => {
-    const { componentName, projectName, namespaceName, runName } = req.query;
+    const { projectName, namespaceName, runName } = req.query;
+    const owner = ownerOf(req.query);
 
-    if (!componentName || !projectName || !namespaceName || !runName) {
+    if (!owner || !projectName || !namespaceName || !runName) {
       throw new InputError(
-        'componentName, projectName, namespaceName and runName are required query parameters',
+        'componentName or agentName, projectName, namespaceName and runName are required query parameters',
       );
     }
 
@@ -108,7 +161,7 @@ export async function createRouter({
       await workflowService.getWorkflowRunStatus(
         namespaceName as string,
         projectName as string,
-        componentName as string,
+        owner.name,
         runName as string,
         userToken,
       ),
@@ -119,16 +172,16 @@ export async function createRouter({
     const {
       namespaceName,
       projectName,
-      componentName,
       runName,
       hasLiveObservability,
       step,
       sinceSeconds,
     } = req.query;
+    const owner = ownerOf(req.query);
 
-    if (!namespaceName || !projectName || !componentName || !runName) {
+    if (!namespaceName || !projectName || !owner || !runName) {
       throw new InputError(
-        'namespaceName, projectName, componentName and runName are required query parameters',
+        'namespaceName, projectName, componentName or agentName and runName are required query parameters',
       );
     }
 
@@ -144,7 +197,7 @@ export async function createRouter({
       const entries = await workflowService.fetchWorkflowRunLogs(
         namespaceName as string,
         projectName as string,
-        componentName as string,
+        owner.name,
         runName as string,
         hasLiveObservability === 'true',
         {
@@ -171,18 +224,13 @@ export async function createRouter({
   });
 
   router.get('/workflow-run-events', async (req, res) => {
-    const {
-      namespaceName,
-      projectName,
-      componentName,
-      runName,
-      step,
-      hasLiveObservability,
-    } = req.query;
+    const { namespaceName, projectName, runName, step, hasLiveObservability } =
+      req.query;
+    const owner = ownerOf(req.query);
 
-    if (!namespaceName || !projectName || !componentName || !runName || !step) {
+    if (!namespaceName || !projectName || !owner || !runName || !step) {
       throw new InputError(
-        'namespaceName, projectName, componentName, runName and step are required query parameters',
+        'namespaceName, projectName, componentName or agentName, runName and step are required query parameters',
       );
     }
 
@@ -198,7 +246,7 @@ export async function createRouter({
       const entries = await workflowService.fetchWorkflowRunEvents(
         namespaceName as string,
         projectName as string,
-        componentName as string,
+        owner.name,
         runName as string,
         hasLiveObservability === 'true',
         step as string,

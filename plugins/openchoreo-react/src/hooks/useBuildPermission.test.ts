@@ -6,11 +6,12 @@ jest.mock('@backstage/plugin-permission-react', () => ({
   usePermission: (...args: any[]) => mockUsePermission(...args),
 }));
 
+let mockEntityKind = 'Component';
 jest.mock('@backstage/plugin-catalog-react', () => ({
   useEntity: () => ({
     entity: {
       apiVersion: 'backstage.io/v1alpha1',
-      kind: 'Component',
+      kind: mockEntityKind,
       metadata: { name: 'test', namespace: 'default' },
     },
   }),
@@ -63,6 +64,34 @@ describe('useBuildPermission', () => {
   });
 
   // --- Behavior without a workflow (backward-compatible visibility check) ---
+
+  it('checks the agent build permissions on an Agent entity', () => {
+    mockEntityKind = 'Agent';
+    mockUsePermission.mockReturnValue({ allowed: false, loading: false });
+    try {
+      const { result } = renderHook(() => useBuildPermission());
+
+      expect(
+        mockUsePermission.mock.calls.map(([arg]) => arg.permission.name),
+      ).toEqual(
+        expect.arrayContaining([
+          'openchoreo.agent.build',
+          'openchoreo.agent.viewbuilds',
+        ]),
+      );
+      expect(result.current.triggerPermissionName).toBe(
+        'openchoreo.agent.build',
+      );
+      expect(result.current.viewPermissionName).toBe(
+        'openchoreo.agent.viewbuilds',
+      );
+      expect(result.current.viewBuildDeniedTooltip).toBe(
+        'You do not have permission to view builds of this agent',
+      );
+    } finally {
+      mockEntityKind = 'Component';
+    }
+  });
 
   it('returns both permissions allowed', () => {
     mockUsePermission.mockReturnValue({ allowed: true, loading: false });

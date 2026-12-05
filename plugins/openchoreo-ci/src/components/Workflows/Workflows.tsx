@@ -2,7 +2,13 @@ import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useApi, discoveryApiRef } from '@backstage/core-plugin-api';
 import { openChoreoFetchApiRef } from '@openchoreo/backstage-plugin-react';
 import { ResponseErrorPanel, EmptyState } from '@backstage/core-components';
-import { Typography, Button, Box, CircularProgress } from '@material-ui/core';
+import {
+  Typography,
+  Button,
+  Box,
+  CircularProgress,
+  Tooltip,
+} from '@material-ui/core';
 import PlayArrowIcon from '@material-ui/icons/PlayArrow';
 import SettingsIcon from '@material-ui/icons/SettingsOutlined';
 import ListAltOutlinedIcon from '@material-ui/icons/ListAltOutlined';
@@ -43,6 +49,7 @@ import {
 import { useEntity } from '@backstage/plugin-catalog-react';
 import { openChoreoCiClientApiRef } from '../../api/OpenChoreoCiClientApi';
 import { walkSchemaForGitFields } from '../../utils/schemaExtensions';
+import { agentEntityDetails, isAgentEntity } from '../../utils/buildOwner';
 import type { GitFieldMapping } from '../../utils/schemaExtensions';
 import { useStyles } from './styles';
 
@@ -89,20 +96,24 @@ export const Workflows = () => {
   // Git field mapping detected from workflow schema extensions
   const [gitFieldMapping, setGitFieldMapping] = useState<GitFieldMapping>({});
 
+  // An Agent is built from its own spec.workflow as it is: one Build button,
+  // no custom parameters, and its configuration is edited on the Agent.
+  const isAgent = isAgentEntity(entity);
+
   // Data fetching hook
   const workflowData = useWorkflowData();
-  const componentWorkflow = workflowData.componentDetails?.componentWorkflow;
+  const componentWorkflow = workflowData.workflow;
   const effectiveWorkflowParameters = useReleaseLineWorkflowParameters(
     componentWorkflow?.parameters,
   );
   const { releaseLine } = useReleaseLine();
 
-  // Check if component has workflow from componentDetails
-  const hasWorkflow = !!workflowData.componentDetails?.componentWorkflow;
+  // Check if the component or agent has a workflow
+  const hasWorkflow = !!componentWorkflow;
 
   // Fetch workflow schema and detect git field mapping from extensions
-  const workflowName = workflowData.componentDetails?.componentWorkflow?.name;
-  const workflowKind = workflowData.componentDetails?.componentWorkflow?.kind;
+  const workflowName = componentWorkflow?.name;
+  const workflowKind = componentWorkflow?.kind;
   const entityNamespace =
     entity.metadata.annotations?.[CHOREO_ANNOTATIONS.NAMESPACE];
 
@@ -194,13 +205,30 @@ export const Workflows = () => {
   // builds list on success (replacing the manual post-POST fetchBuilds()).
   const triggerWorkflowOp = useOpenChoreoMutation(
     useCallback(async () => {
+      if (isAgent) {
+        // The API runs the agent's spec.workflow with the Agent's parameters.
+        const { agentName, namespaceName } = agentEntityDetails(entity);
+        const ciBaseUrl = await discoveryApi.getBaseUrl(
+          'openchoreo-ci-backend',
+        );
+        const response = await fetchApi.fetch(`${ciBaseUrl}/agent-builds`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ namespaceName, agentName }),
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        return;
+      }
+
       const { componentName, projectName, namespaceName } =
         await getEntityDetails();
       const baseUrl = await discoveryApi.getBaseUrl(
         'openchoreo-workflows-backend',
       );
 
-      const workflow = workflowData.componentDetails?.componentWorkflow;
+      const workflow = workflowData.workflow;
       if (!workflow?.name) {
         throw new Error('No workflow configured for this component');
       }
@@ -245,7 +273,15 @@ export const Workflows = () => {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-    }, [discoveryApi, fetchApi, getEntityDetails, workflowData, releaseLine]),
+    }, [
+      discoveryApi,
+      fetchApi,
+      getEntityDetails,
+      workflowData,
+      releaseLine,
+      isAgent,
+      entity,
+    ]),
     { onSuccess: () => workflowData.fetchBuilds() },
   );
 
@@ -259,7 +295,7 @@ export const Workflows = () => {
           'openchoreo-workflows-backend',
         );
 
-        const workflow = workflowData.componentDetails?.componentWorkflow;
+        const workflow = workflowData.workflow;
         if (!workflow?.name) {
           throw new Error('No workflow configured for this component');
         }
@@ -419,13 +455,18 @@ export const Workflows = () => {
     return <ResponseErrorPanel error={workflowData.error} />;
   }
 
-  // No workflow state (from-image component)
+  // No workflow state (from-image component, or an agent whose workload is
+  // set on the Agent)
   if (!hasWorkflow) {
     return (
       <EmptyState
         missing="data"
         title="Workflows Not Available"
-        description="This component uses pre-built container images. Workflows are only supported for components built from source code."
+        description={
+          isAgent
+            ? 'This agent has no build workflow (spec.workflow): its workload is set on the Agent. Workflows are only supported for agents built from source code.'
+            : 'This component uses pre-built container images. Workflows are only supported for components built from source code.'
+        }
       />
     );
   }
@@ -433,27 +474,22 @@ export const Workflows = () => {
   if (!canView && !viewLoading) {
     return (
       <ForbiddenState
-        message="You do not have permission to view workflows of this component."
+        message={`You do not have permission to view workflows of this ${
+          isAgent ? 'agent' : 'component'
+        }.`}
         permissionName={viewPermissionName}
         variant="fullpage"
       />
     );
   }
 
-  // Config page view
-  if (
-    routingState.view === 'config' &&
-    workflowData.componentDetails?.componentWorkflow
-  ) {
+  // Config page view; an agent's workflow is edited on the Agent itself.
+  if (routingState.view === 'config' && componentWorkflow && !isAgent) {
     return (
       <WorkflowConfigPage
-        workflowName={
-          workflowData.componentDetails.componentWorkflow.name || ''
-        }
-        workflowKind={workflowData.componentDetails.componentWorkflow.kind}
-        parameters={
-          workflowData.componentDetails.componentWorkflow.parameters || null
-        }
+        workflowName={componentWorkflow.name || ''}
+        workflowKind={componentWorkflow.kind}
+        parameters={componentWorkflow.parameters || null}
         onBack={handleBack}
         onSaved={() => {
           workflowData.fetchComponentDetails();
@@ -484,8 +520,9 @@ export const Workflows = () => {
     return (
       <>
         {/* Assistant prompt for a failed run — the URL-run targeting in the
-            notifier needs it mounted on /run/<name> pages too. */}
-        <BuildFailureNotifierSlot />
+            notifier needs it mounted on /run/<name> pages too. The
+            assistant reads component builds only. */}
+        {!isAgent && <BuildFailureNotifierSlot />}
         <WorkflowRunDetailsPage
           run={selectedRun}
           onBack={handleBack}
@@ -498,33 +535,61 @@ export const Workflows = () => {
   }
 
   // Main list view with vertical tabs
-  const { componentDetails } = workflowData;
   const buildDisabled =
     triggerWorkflowOp.isLoading ||
-    !componentDetails?.componentWorkflow ||
+    !componentWorkflow ||
     permissionLoading ||
     !canBuild;
 
+  let buildAction: JSX.Element;
+  if (isAgent) {
+    buildAction = (
+      <Tooltip title={deniedTooltip} disableHoverListener={!deniedTooltip}>
+        <span>
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={() => triggerWorkflowOp.mutate()}
+            disabled={buildDisabled}
+            startIcon={
+              triggerWorkflowOp.isLoading ? (
+                <CircularProgress size={16} color="inherit" />
+              ) : (
+                <PlayArrowIcon />
+              )
+            }
+          >
+            Build
+          </Button>
+        </span>
+      </Tooltip>
+    );
+  } else {
+    buildAction = (
+      <SplitButton
+        options={buildOptions}
+        onClick={handleBuildAction}
+        disabled={buildDisabled}
+        loading={triggerWorkflowOp.isLoading}
+        loadingIcon={<CircularProgress size={16} />}
+        tooltip={deniedTooltip}
+      />
+    );
+  }
+
   return (
     <Box className={classes.container}>
-      <BuildFailureNotifierSlot />
+      {!isAgent && <BuildFailureNotifierSlot />}
       <Box className={classes.header}>
         <Typography variant="h5" className={classes.headerTitle}>
           Workflows
         </Typography>
         <Box className={classes.headerActions}>
           {routingState.tab === 'runs' ? (
-            <SplitButton
-              options={buildOptions}
-              onClick={handleBuildAction}
-              disabled={buildDisabled}
-              loading={triggerWorkflowOp.isLoading}
-              loadingIcon={<CircularProgress size={16} />}
-              tooltip={deniedTooltip}
-            />
+            buildAction
           ) : (
             <>
-              {componentDetails?.componentWorkflow && (
+              {componentWorkflow && !isAgent && (
                 <Button
                   variant="contained"
                   color="primary"
@@ -552,11 +617,9 @@ export const Workflows = () => {
         onClose={handleCloseParamsDialog}
         onTrigger={handleTriggerWithParams}
         isLoading={triggerWithParamsOp.isLoading}
-        workflowName={componentDetails?.componentWorkflow?.name || ''}
-        workflowKind={componentDetails?.componentWorkflow?.kind}
-        currentParameters={
-          componentDetails?.componentWorkflow?.parameters || null
-        }
+        workflowName={componentWorkflow?.name || ''}
+        workflowKind={componentWorkflow?.kind}
+        currentParameters={componentWorkflow?.parameters || null}
       />
     </Box>
   );

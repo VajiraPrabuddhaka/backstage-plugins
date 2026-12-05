@@ -39,13 +39,15 @@ const queryProvider = PluginWrapperBlueprint.make({
     }),
 });
 
+// A Component's and an Agent's build runs, which come from the workflow in
+// their spec.
 const workflowsEntityContent = EntityContentBlueprint.make({
   name: 'workflows',
   params: {
     path: '/workflows',
     title: 'Build',
     group: 'build',
-    filter: isOpenChoreoManagedOfKind('component'),
+    filter: isOpenChoreoManagedOfKind('component', 'agent'),
     loader: () => import('./components/Workflows').then(m => <m.Workflows />),
   },
 });

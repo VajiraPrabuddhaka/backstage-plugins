@@ -69,10 +69,10 @@ export interface OpenChoreoCiClientApi {
    *
    * @param namespaceName - The namespace of the workflow.
    * @param projectName - The project the workflow belongs to.
-   * @param componentName - The component the workflow refers to.
+   * @param componentName - The component the workflow refers to; empty for an agent's build run.
    * @param runName - The name or ID of the workflow run.
    * @param hasLiveObservability - Whether live observability is enabled for this run.
-   * @param options - Optional: step (for step-specific logs), sinceSeconds (to tail only recent logs).
+   * @param options - Optional: step (for step-specific logs), sinceSeconds (to tail only recent logs), agentName (the agent an agent's build run builds, in place of componentName).
    * @returns An array of ComponentLogEntry objects following the observability log format.
    *
    * Notes:
@@ -85,7 +85,7 @@ export interface OpenChoreoCiClientApi {
     componentName: string,
     runName: string,
     hasLiveObservability: boolean,
-    options?: { step?: string; sinceSeconds?: number },
+    options?: { step?: string; sinceSeconds?: number; agentName?: string },
   ): Promise<ComponentLogEntry[]>;
 
   /**
@@ -97,6 +97,7 @@ export interface OpenChoreoCiClientApi {
    * @param runName - The name or ID of the workflow run.
    * @param step - The name of the step to fetch events for.
    * @param hasLiveObservability - Whether live observability is enabled for this run.
+   * @param options - Optional: agentName, the agent an agent's build run builds, in place of componentName.
    * @returns An array of WorkflowRunEventEntry objects.
    */
   fetchWorkflowRunEvents(
@@ -106,6 +107,7 @@ export interface OpenChoreoCiClientApi {
     runName: string,
     step: string,
     hasLiveObservability: boolean,
+    options?: { agentName?: string },
   ): Promise<WorkflowRunEventEntry[]>;
 }
 

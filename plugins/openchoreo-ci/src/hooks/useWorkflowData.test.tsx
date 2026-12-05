@@ -109,6 +109,102 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
+describe('useWorkflowData on an Agent', () => {
+  const agentEntity = {
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'Agent',
+    metadata: {
+      name: 'billing-agent',
+      namespace: 'default',
+      annotations: {
+        'openchoreo.io/namespace': 'default',
+        'openchoreo.io/project': 'support-desk',
+        'openchoreo.io/agent': 'billing-agent',
+      },
+    },
+    spec: {},
+  };
+
+  function agentWrapper({ children }: { children: ReactNode }) {
+    const QueryWrapper = createQueryWrapper([
+      [discoveryApiRef, mockDiscoveryApi as any],
+      [openChoreoFetchApiRef, mockFetchApi as any],
+    ]);
+    return (
+      <QueryWrapper>
+        <EntityProvider entity={agentEntity as any}>{children}</EntityProvider>
+      </QueryWrapper>
+    );
+  }
+
+  it("reads the agent's build runs and its workflow", async () => {
+    mockDiscoveryApi.getBaseUrl.mockImplementation(
+      async (id: string) => `http://localhost/${id}`,
+    );
+    mockFetchApi.fetch.mockImplementation(async (url: string) => {
+      if (url.includes('/agent-builds')) {
+        return okJsonResponse([
+          {
+            name: 'billing-agent-build-01',
+            uuid: 'uuid-1',
+            componentName: '',
+            agentName: 'billing-agent',
+            projectName: 'support-desk',
+            namespaceName: 'default',
+            status: 'Succeeded',
+            createdAt: '2026-12-05T07:12:00Z',
+            workflow: {
+              name: 'dockerfile-builder',
+              parameters: { repository: { revision: { commit: 'abc123' } } },
+            },
+          },
+        ]);
+      }
+      return okJsonResponse({
+        spec: {
+          workflow: {
+            kind: 'ClusterWorkflow',
+            name: 'dockerfile-builder',
+            parameters: {},
+          },
+        },
+      });
+    });
+
+    const { result } = renderHook(() => useWorkflowData(), {
+      wrapper: agentWrapper,
+    });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.builds).toEqual([
+      expect.objectContaining({
+        name: 'billing-agent-build-01',
+        agentName: 'billing-agent',
+        // The runs list reads the commit off the parameters.
+        parameters: { repository: { revision: { commit: 'abc123' } } },
+      }),
+    ]);
+    await waitFor(() =>
+      expect(result.current.workflow).toEqual({
+        kind: 'ClusterWorkflow',
+        name: 'dockerfile-builder',
+        parameters: {},
+      }),
+    );
+    expect(result.current.componentDetails).toBeNull();
+
+    const urls = mockFetchApi.fetch.mock.calls.map(([url]) => url);
+    expect(urls).toEqual(
+      expect.arrayContaining([
+        'http://localhost/openchoreo-ci-backend/agent-builds?namespaceName=default&agentName=billing-agent',
+        'http://localhost/openchoreo/agent?namespaceName=default&agentName=billing-agent',
+      ]),
+    );
+    // The component routes are never read for an agent.
+    expect(urls.some(url => url.includes('/component?'))).toBe(false);
+  });
+});
+
 describe('useWorkflowData', () => {
   it('starts loading with empty builds/null details, then resolves both', async () => {
     seedFetch({
