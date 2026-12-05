@@ -9,6 +9,7 @@ import {
   Tooltip,
   Typography,
 } from '@material-ui/core';
+import ChatOutlinedIcon from '@material-ui/icons/ChatOutlined';
 import CheckCircleIcon from '@material-ui/icons/CheckCircleOutlined';
 import CloudOffIcon from '@material-ui/icons/CloudOff';
 import ErrorIcon from '@material-ui/icons/ErrorOutlined';
@@ -249,6 +250,34 @@ function EnvironmentConnect({
             'no release yet'
           )}
         </Typography>
+        {endpoint && (
+          <Box marginLeft="auto">
+            <Tooltip
+              title={
+                permission.canInvoke || permission.loading
+                  ? `Chat with the agent in ${env.name}`
+                  : permission.deniedTooltip
+              }
+            >
+              <span>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="primary"
+                  startIcon={<ChatOutlinedIcon fontSize="small" />}
+                  component={RouterLink}
+                  to={`${pagePath}/playground?env=${encodeURIComponent(
+                    environment,
+                  )}`}
+                  disabled={!permission.canInvoke}
+                  style={{ textTransform: 'none' }}
+                >
+                  Open in Playground
+                </Button>
+              </span>
+            </Tooltip>
+          </Box>
+        )}
       </Box>
 
       {!endpoint ? (

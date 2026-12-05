@@ -48,6 +48,7 @@ const ALPHA_EXTENSION_NAMES = [
   // agent
   ['entity-content', 'agent-deploy'],
   ['entity-content', 'agent-connect'],
+  ['entity-content', 'agent-playground'],
   ['entity-card', 'agent-summary'],
   ['entity-card', 'agent-wiring'],
   ['entity-card', 'agent-system-prompt'],

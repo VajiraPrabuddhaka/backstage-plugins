@@ -229,6 +229,12 @@ describe('AgentConnect', () => {
     expect(screen.getByTestId('yaml').textContent).toContain(
       'address: BILLING_AGENT_URL',
     );
+    expect(
+      screen.getByRole('button', { name: /Open in Playground/ }),
+    ).toHaveAttribute(
+      'href',
+      '/catalog/default/agent/billing-agent/playground?env=development',
+    );
   });
 
   it('shows the card as JSON', async () => {
@@ -318,6 +324,9 @@ describe('AgentConnect', () => {
       await screen.findByText('No permission to invoke the agent'),
     ).toBeInTheDocument();
     expect(client.fetchAgentCard).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: /Open in Playground/ }),
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('shows the curl example of an A2A 0.3 agent', async () => {

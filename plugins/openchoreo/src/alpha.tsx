@@ -489,6 +489,20 @@ const agentConnectEntityContent = EntityContentBlueprint.make({
   },
 });
 
+// Chat with the agent in one environment over A2A, gated by
+// openchoreo.agent.invoke. The Deploy tab opens it for an environment.
+const agentPlaygroundEntityContent = EntityContentBlueprint.make({
+  name: 'agent-playground',
+  params: {
+    path: '/playground',
+    title: 'Playground',
+    group: 'playground',
+    filter: isOpenChoreoManagedOfKind('agent'),
+    loader: () =>
+      import('./components/AgentPlayground').then(m => <m.AgentPlayground />),
+  },
+});
+
 // The Agent Overview layout places these itself; registering them as cards
 // also lets an app turn one off through `app.extensions`. The Definition tab
 // comes from `resourceDefinitionEntityContent`, which covers every managed
@@ -1245,6 +1259,7 @@ export const openChoreoPlugin = createFrontendPlugin({
     endpointApiCard,
     agentDeployEntityContent,
     agentConnectEntityContent,
+    agentPlaygroundEntityContent,
     agentSummaryCard,
     agentWiringCard,
     agentSystemPromptCard,

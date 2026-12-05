@@ -85,3 +85,31 @@ export const CARD_V03 = {
     },
   ],
 };
+
+/** A task of A2A 1.0 in a state, with an answer when it has one. */
+export function taskV1(
+  state: string,
+  options: { answer?: string; status?: string; id?: string } = {},
+) {
+  return {
+    id: options.id ?? 'task-1',
+    contextId: 'ctx-1',
+    status: {
+      state,
+      ...(options.status
+        ? {
+            message: {
+              messageId: 'm-status',
+              role: 'ROLE_AGENT',
+              parts: [{ text: options.status }],
+            },
+          }
+        : {}),
+    },
+    ...(options.answer
+      ? {
+          artifacts: [{ artifactId: 'a-1', parts: [{ text: options.answer }] }],
+        }
+      : {}),
+  };
+}

@@ -13,6 +13,7 @@ import {
 } from '@material-ui/core';
 import { makeStyles, useTheme } from '@material-ui/core/styles';
 import AllInboxOutlinedIcon from '@material-ui/icons/AllInboxOutlined';
+import ChatOutlinedIcon from '@material-ui/icons/ChatOutlined';
 import CheckCircleOutlineIcon from '@material-ui/icons/CheckCircleOutline';
 import CloseIcon from '@material-ui/icons/Close';
 import CloudIcon from '@material-ui/icons/Cloud';
@@ -32,6 +33,7 @@ import { EntityRefLink } from '@backstage/plugin-catalog-react';
 import { StatusBadge } from '@openchoreo/backstage-design-system';
 import {
   formatRelativeTime,
+  useAgentInvokePermission,
   useAgentPromoteToEnvPermission,
   useAgentReleaseBindingDeletePermission,
   useAgentReleaseBindingUpdatePermission,
@@ -45,6 +47,7 @@ import {
   useAgentEnvironmentsContext,
 } from './AgentEnvironmentsContext';
 import {
+  a2aEndpointOf,
   agentEndpointUrls,
   deriveAgentEnvBadgeStatus,
   envResourceName,
@@ -185,6 +188,7 @@ function AgentEnvironmentDetailContent({
     onUndeployRequest,
     onOpenReleases,
     onOpenRuntime,
+    onOpenPlayground,
   } = context;
   const locked = autoDeployLock(context, env);
 
@@ -442,7 +446,7 @@ function AgentEnvironmentDetailContent({
                 </Box>
               )}
               {release && (
-                <Box>
+                <Box display="flex" flexWrap="wrap" gridGap={8}>
                   <Tooltip title="View Kubernetes artifacts">
                     <Button
                       variant="outlined"
@@ -458,6 +462,9 @@ function AgentEnvironmentDetailContent({
                       View K8s Artifacts
                     </Button>
                   </Tooltip>
+                  {a2aEndpointOf(env) && (
+                    <ChatButton env={env} onOpen={onOpenPlayground} />
+                  )}
                 </Box>
               )}
             </Box>
@@ -696,6 +703,46 @@ function AgentEnvironmentDetailContent({
         )}
       </Box>
     </Box>
+  );
+}
+
+/**
+ * Opens the Playground to chat with the agent in an environment, gated by
+ * `agent:invoke` there. Mounted only for an environment where the agent has
+ * an A2A endpoint.
+ */
+function ChatButton({
+  env,
+  onOpen,
+}: {
+  env: AgentDeployEnvironment;
+  onOpen: (env: AgentDeployEnvironment) => void;
+}) {
+  const { canInvoke, loading, deniedTooltip } = useAgentInvokePermission(
+    envResourceName(env),
+  );
+  return (
+    <Tooltip
+      title={
+        !canInvoke && !loading
+          ? deniedTooltip
+          : `Chat with the agent in ${env.name} in the Playground`
+      }
+    >
+      <span>
+        <Button
+          variant="outlined"
+          size="small"
+          color="primary"
+          startIcon={<ChatOutlinedIcon fontSize="small" />}
+          onClick={() => onOpen(env)}
+          disabled={loading || !canInvoke}
+          style={{ textTransform: 'none' }}
+        >
+          Chat
+        </Button>
+      </span>
+    </Tooltip>
   );
 }
 

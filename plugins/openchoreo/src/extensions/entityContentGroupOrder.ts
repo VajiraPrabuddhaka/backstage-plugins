@@ -7,8 +7,8 @@
 // them it would sit between Definition and Build on some components and not
 // others, shifting Build and Deploy from one component to the next.
 //
-// `connect` is a tab of an Agent, which follows its Deploy tab, as it shows
-// how to reach the agent where it is deployed.
+// `connect` and `playground` are tabs of an Agent, which follow its Deploy
+// tab, as they reach the agent where it is deployed.
 const GROUP_ORDER = [
   'overview',
   'documentation',
@@ -17,6 +17,7 @@ const GROUP_ORDER = [
   'build',
   'deploy',
   'connect',
+  'playground',
   'development',
   'cell-diagram',
   'diagram',

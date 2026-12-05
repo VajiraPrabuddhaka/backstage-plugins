@@ -44,14 +44,15 @@ describe('sortByGroupOrder', () => {
     ).toEqual(['second', 'first', 'third', 'logs']);
   });
 
-  it('puts the Connect tab of an agent right after its Deploy tab', () => {
+  it('puts the Connect and Playground tabs of an agent after its Deploy tab', () => {
     expect(
       order(
+        ['playground', 'playground'],
         ['connect', 'connect'],
         ['logs', 'logs'],
         ['deploy', 'deploy'],
         ['build', 'build'],
       ),
-    ).toEqual(['build', 'deploy', 'connect', 'logs']);
+    ).toEqual(['build', 'deploy', 'connect', 'playground', 'logs']);
   });
 });

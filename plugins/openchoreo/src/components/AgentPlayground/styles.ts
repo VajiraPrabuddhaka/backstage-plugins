@@ -1,0 +1,168 @@
+import { makeStyles } from '@material-ui/core/styles';
+
+/** Styles of the Playground, with chat bubbles like the RCA chat's. */
+export const usePlaygroundStyles = makeStyles(theme => ({
+  card: {
+    borderRadius: '12px !important',
+  },
+  toolbar: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing(1.5),
+    marginBottom: theme.spacing(1.5),
+  },
+  envSelect: {
+    minWidth: 220,
+  },
+  envOption: {
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  agentLine: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing(1),
+    marginBottom: theme.spacing(1.5),
+  },
+  chat: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(1.5),
+    minHeight: 320,
+    maxHeight: '60vh',
+    overflowY: 'auto',
+    padding: theme.spacing(2),
+    borderRadius: theme.spacing(1),
+    border: `1px solid ${theme.palette.divider}`,
+    backgroundColor: theme.palette.background.default,
+  },
+  emptyChat: {
+    margin: 'auto',
+    textAlign: 'center',
+    maxWidth: 560,
+    color: theme.palette.text.secondary,
+  },
+  suggestions: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: theme.spacing(0.75),
+    marginTop: theme.spacing(1.5),
+  },
+  suggestion: {
+    height: 'auto',
+    '& .MuiChip-label': {
+      whiteSpace: 'normal',
+      paddingTop: theme.spacing(0.25),
+      paddingBottom: theme.spacing(0.25),
+    },
+  },
+  userBubble: {
+    alignSelf: 'flex-end',
+    maxWidth: '80%',
+    padding: theme.spacing(1, 1.5),
+    borderRadius: theme.spacing(2),
+    borderBottomRightRadius: theme.spacing(0.5),
+    backgroundColor: theme.palette.primary.main,
+    color: theme.palette.primary.contrastText,
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'anywhere',
+    fontSize: theme.typography.body2.fontSize,
+  },
+  agentBlock: {
+    alignSelf: 'flex-start',
+    maxWidth: '85%',
+    minWidth: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(0.75),
+  },
+  agentBubble: {
+    padding: theme.spacing(1, 1.5),
+    borderRadius: theme.spacing(2),
+    borderBottomLeftRadius: theme.spacing(0.5),
+    backgroundColor: theme.palette.background.paper,
+    border: `1px solid ${theme.palette.divider}`,
+    fontSize: theme.typography.body2.fontSize,
+    overflowWrap: 'anywhere',
+    '& p:first-child': { marginTop: 0 },
+    '& p:last-child': { marginBottom: 0 },
+    '& pre': { whiteSpace: 'pre-wrap' },
+  },
+  working: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+    color: theme.palette.text.secondary,
+  },
+  statusLine: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing(1),
+    color: theme.palette.text.secondary,
+    fontSize: theme.typography.caption.fontSize,
+  },
+  turnNotice: {
+    color: theme.palette.warning.dark,
+    fontSize: theme.typography.caption.fontSize,
+  },
+  smallButton: {
+    textTransform: 'none',
+    padding: theme.spacing(0, 1),
+    minWidth: 0,
+  },
+  composer: {
+    display: 'flex',
+    alignItems: 'flex-end',
+    gap: theme.spacing(1),
+    marginTop: theme.spacing(1.5),
+  },
+  inspector: {
+    marginTop: theme.spacing(3),
+    borderRadius: '12px !important',
+    '&:before': { display: 'none' },
+  },
+  inspectorBody: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(1),
+    width: '100%',
+    minWidth: 0,
+  },
+  exchange: {
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: theme.shape.borderRadius,
+  },
+  exchangeSummary: {
+    width: '100%',
+    padding: theme.spacing(0.75, 1),
+    textAlign: 'left',
+    textTransform: 'none',
+  },
+  // A Button lays its children out in this inner label.
+  exchangeSummaryLabel: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+    width: '100%',
+    justifyContent: 'flex-start',
+  },
+  exchangeDetails: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+    gap: theme.spacing(1.5),
+    padding: theme.spacing(0, 1, 1),
+    [theme.breakpoints.down('sm')]: {
+      gridTemplateColumns: 'minmax(0, 1fr)',
+    },
+  },
+  lookup: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing(1),
+  },
+}));

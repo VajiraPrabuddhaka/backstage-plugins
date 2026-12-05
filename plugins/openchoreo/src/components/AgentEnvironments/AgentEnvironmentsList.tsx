@@ -389,6 +389,16 @@ export const AgentEnvironmentsList = () => {
     },
     [navigate, pagePath],
   );
+  const handleOpenPlayground = useCallback(
+    (env: AgentDeployEnvironment) => {
+      navigate(
+        `${pagePath}/playground?env=${encodeURIComponent(
+          envResourceName(env),
+        )}`,
+      );
+    },
+    [navigate, pagePath],
+  );
 
   const autoDeploy = agent?.spec?.autoDeploy ?? false;
   const contextValue = useMemo(
@@ -404,6 +414,7 @@ export const AgentEnvironmentsList = () => {
       onUndeployRequest: handleUndeployRequest,
       onOpenReleases: handleOpenReleases,
       onOpenRuntime: handleOpenRuntime,
+      onOpenPlayground: handleOpenPlayground,
     }),
     [
       envs,
@@ -417,6 +428,7 @@ export const AgentEnvironmentsList = () => {
       handleUndeployRequest,
       handleOpenReleases,
       handleOpenRuntime,
+      handleOpenPlayground,
     ],
   );
 

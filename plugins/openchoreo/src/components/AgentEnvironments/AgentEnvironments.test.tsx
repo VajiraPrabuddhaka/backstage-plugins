@@ -51,6 +51,7 @@ const mockPermissions = {
   promote: { canPromote: true, loading: false, deniedTooltip: '' },
   update: { canUpdate: true, loading: false, deniedTooltip: '' },
   remove: { canDelete: true, loading: false, deniedTooltip: '' },
+  invoke: { canInvoke: true, loading: false, deniedTooltip: '' },
   agent: {
     canUpdate: true,
     canDelete: true,
@@ -69,6 +70,7 @@ jest.mock('@openchoreo/backstage-plugin-react', () => ({
   useAgentPromoteToEnvPermission: () => mockPermissions.promote,
   useAgentReleaseBindingUpdatePermission: () => mockPermissions.update,
   useAgentReleaseBindingDeletePermission: () => mockPermissions.remove,
+  useAgentInvokePermission: () => mockPermissions.invoke,
   useResourceDefinitionPermission: () => mockPermissions.agent,
   // The canvas internals have their own tests; stub the graph layout so
   // jsdom needs no dagre or zoom. The Set up node comes first, as in the
@@ -203,7 +205,10 @@ function mockClient(
 }
 
 function LocationProbe() {
-  return <div data-testid="location">{useLocation().pathname}</div>;
+  const location = useLocation();
+  return (
+    <div data-testid="location">{`${location.pathname}${location.search}`}</div>
+  );
 }
 
 function renderList(client: ReturnType<typeof mockClient>) {
@@ -236,9 +241,47 @@ beforeEach(() => {
     loading: false,
     deniedTooltip: '',
   };
+  mockPermissions.invoke = {
+    canInvoke: true,
+    loading: false,
+    deniedTooltip: '',
+  };
 });
 
 describe('AgentEnvironmentsList', () => {
+  it('opens the Playground for an environment with an A2A endpoint', async () => {
+    renderList(mockClient([devEnv(), stagingEnv()]));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Chat' }));
+
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/catalog/default/agent/support-triage/playground?env=development',
+    );
+  });
+
+  it('keeps Chat closed without agent:invoke', async () => {
+    mockPermissions.invoke = {
+      canInvoke: false,
+      loading: false,
+      deniedTooltip:
+        'You do not have permission to invoke this agent in development',
+    };
+    renderList(mockClient([devEnv(), stagingEnv()]));
+
+    expect(await screen.findByRole('button', { name: 'Chat' })).toBeDisabled();
+  });
+
+  it('offers no Chat where the agent has no A2A endpoint', async () => {
+    const env = devEnv();
+    env.binding!.status!.endpoints = [];
+    renderList(mockClient([env, stagingEnv()]));
+
+    expect(await screen.findByText('Conditions')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Chat' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows each environment and the details of the one the agent runs in', async () => {
     renderList(mockClient([devEnv(), stagingEnv()]));
 

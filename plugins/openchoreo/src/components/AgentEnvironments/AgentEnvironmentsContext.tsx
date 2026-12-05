@@ -57,6 +57,8 @@ export interface AgentEnvironmentsContextValue {
    * events and pod logs of its binding.
    */
   onOpenRuntime: (env: AgentDeployEnvironment) => void;
+  /** Opens the Playground, to chat with the agent in an environment. */
+  onOpenPlayground: (env: AgentDeployEnvironment) => void;
 }
 
 const AgentEnvironmentsContext =
