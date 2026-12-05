@@ -9,27 +9,27 @@ import {
 } from '@material-ui/core';
 import CompareArrowsIcon from '@material-ui/icons/CompareArrows';
 import { Alert } from '@material-ui/lab';
-import { Entity } from '@backstage/catalog-model';
-import { useApi } from '@backstage/core-plugin-api';
-import { openChoreoClientApiRef } from '../../api/OpenChoreoClientApi';
 import { makeStyles } from '@material-ui/core/styles';
 import { isForbiddenError, getErrorMessage } from '../../utils/errorUtils';
 import { OverrideContent } from './OverrideContent';
 import { useOverrideChanges } from './hooks/useOverrideChanges';
 import { useOverridesData } from './hooks/useOverridesData';
-import { ComponentReleaseDiffDialog } from './components/ComponentReleaseDiffDialog';
 import { SaveConfirmationDialog } from './SaveConfirmationDialog';
 import { DeleteConfirmationDialog } from './DeleteConfirmationDialog';
 import {
   UnsavedChangesDialog,
   useUrlSyncedTab,
   DetailPageLayout,
-  useDeployPermission,
 } from '@openchoreo/backstage-plugin-react';
 import {
   calculateHasOverrides,
   getMissingRequiredFields,
 } from './overridesUtils';
+import {
+  StaleOverridesError,
+  type OverridesAdapter,
+  type OverrideValues,
+} from './overridesAdapter';
 import type { Environment } from './hooks/useEnvironmentData';
 import type { PendingAction } from './types';
 import {
@@ -43,7 +43,6 @@ import { ContainerContent } from './Workload/WorkloadEditor';
 import {
   useSecretReferences,
   filterSecretReferencesForEnvDataPlane,
-  useReleaseLine,
 } from '@openchoreo/backstage-plugin-react';
 import type { EnvVar } from '@openchoreo/backstage-plugin-common';
 import { TraitParameters } from './TraitParameters';
@@ -75,14 +74,20 @@ const useStyles = makeStyles(theme => ({
   },
 }));
 
-/** The environment a promotion comes from, which the Endpoints' releases come from too. */
-function promotedFrom(action: PendingAction): string | undefined {
-  return action.type === 'promote' ? action.sourceEnvironment : undefined;
-}
+/** Overrides that clear every override of a binding. */
+const NO_OVERRIDES: OverrideValues = {
+  typeEnvironmentConfigs: {},
+  traitEnvironmentConfigs: {},
+  workloadOverrides: {},
+};
 
 interface EnvironmentOverridesPageProps {
   environment: Environment;
-  entity: Entity;
+  /**
+   * The kind whose binding the page configures, a Component's or an
+   * Agent's: how it loads and saves the overrides, and its labels.
+   */
+  adapter: OverridesAdapter;
   onBack: () => void;
   onSaved: () => void;
   /** Pending action to execute after saving overrides */
@@ -102,7 +107,7 @@ interface EnvironmentOverridesPageProps {
 
 export const EnvironmentOverridesPage = ({
   environment,
-  entity,
+  adapter,
   onBack,
   onSaved,
   pendingAction,
@@ -112,8 +117,10 @@ export const EnvironmentOverridesPage = ({
   onTabChange,
 }: EnvironmentOverridesPageProps) => {
   const classes = useStyles();
-  const client = useApi(openChoreoClientApiRef);
-  const { releaseLine } = useReleaseLine();
+  const { kindLabel, loadTraits, savePermission } = adapter;
+  const kindName = kindLabel.toLowerCase();
+  // The tab of the type's environment configs, named after the kind.
+  const typeTabId = kindName;
 
   const [traitTypeMap, setTraitTypeMap] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -126,20 +133,27 @@ export const EnvironmentOverridesPage = ({
   const [showUnsavedChangesDialog, setShowUnsavedChangesDialog] =
     useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // The save failed because the overrides changed since they were loaded.
+  const [staleSave, setStaleSave] = useState(false);
   const [diffOpen, setDiffOpen] = useState(false);
   // True while an env var or file mount row is in edit mode in the
   // Workload tab. Blocks the primary action so users can't submit a
   // half-typed row with empty key/value.
   const [isWorkloadRowEditing, setIsWorkloadRowEditing] = useState(false);
 
-  // Check deploy permission for the final Deploy/Promote button. Pass the
-  // target environment so ABAC `resource.environment` CEL constraints are
-  // honored (openchoreo#3408).
-  const environmentNameForPermission =
-    environment.resourceName || environment.name;
-  const { canDeploy, loading: deployPermissionLoading } = useDeployPermission(
-    environmentNameForPermission,
-  );
+  // Permission for the final Deploy/Promote button, checked by the adapter
+  // against the target environment.
+  const { allowed: canDeploy, loading: deployPermissionLoading } =
+    adapter.pendingActionPermission;
+  // A plain save changes the binding; the adapter may gate it.
+  const saveDenied =
+    !pendingAction &&
+    !!savePermission &&
+    (savePermission.loading || !savePermission.allowed);
+  const saveDeniedTooltip =
+    !pendingAction && savePermission && !savePermission.loading
+      ? savePermission.deniedTooltip
+      : '';
 
   // Load secret references for workload overrides — limited to refs whose
   // value is reachable from this environment's data plane (or unscoped refs).
@@ -153,11 +167,11 @@ export const EnvironmentOverridesPage = ({
     [allSecretReferences, environment.dataPlaneKind, environment.dataPlaneRef],
   );
 
-  // Fetch component traits to get trait type information
+  // Fetch the trait instances to get trait type information
   useEffect(() => {
     const fetchTraitTypes = async () => {
       try {
-        const traits = await client.fetchComponentTraits(entity);
+        const traits = await loadTraits();
         const typeMap: Record<string, string> = {};
         traits.forEach(trait => {
           typeMap[trait.instanceName] = trait.name;
@@ -168,7 +182,7 @@ export const EnvironmentOverridesPage = ({
       }
     };
     fetchTraitTypes();
-  }, [client, entity]);
+  }, [loadTraits]);
 
   // Use pendingAction release name when promoting/deploying, otherwise use environment's release
   const releaseNameForOverrides =
@@ -188,7 +202,7 @@ export const EnvironmentOverridesPage = ({
     setWorkloadFormData,
     reload,
   } = useOverridesData(
-    entity,
+    adapter.load,
     environmentName,
     releaseNameForOverrides,
     true, // always open
@@ -198,10 +212,12 @@ export const EnvironmentOverridesPage = ({
 
   // A failed save, such as a promotion rejected because an Endpoint isn't
   // deployed in the source, goes back to the form with the entered
-  // overrides so the action can be tried again; a failed load reloads.
+  // overrides so the action can be tried again; a failed load reloads, and
+  // so does a save refused because the overrides changed since they loaded.
   const handleRetry = () => {
     setSaveError(null);
-    if (loadError) reload();
+    setStaleSave(false);
+    if (loadError || staleSave) reload();
   };
 
   // Calculate changes
@@ -273,8 +289,8 @@ export const EnvironmentOverridesPage = ({
       const hasMissingComponentRequired = missingRequiredFields.length > 0;
 
       tabList.push({
-        id: 'component',
-        label: 'Component',
+        id: typeTabId,
+        label: kindLabel,
         icon: <MemoryIcon />,
         status: getTabStatus(
           hasInitialComponentData,
@@ -334,6 +350,8 @@ export const EnvironmentOverridesPage = ({
     return tabList;
   }, [
     schemas,
+    typeTabId,
+    kindLabel,
     formState.hasActualComponentOverrides,
     formState.hasActualTraitEnvironmentConfigsMap,
     formState.hasActualWorkloadOverrides,
@@ -530,15 +548,9 @@ export const EnvironmentOverridesPage = ({
       setSaving(true);
       try {
         // No override changes — just ensure binding exists with correct releaseName
-        const result = await client.updateReleaseBinding(
-          entity,
+        const result = await adapter.runPendingAction(
           environmentName,
-          pendingAction.releaseName,
-          undefined,
-          undefined,
-          undefined,
-          releaseLine,
-          promotedFrom(pendingAction),
+          pendingAction,
         );
         await onPendingActionComplete(pendingAction, result?.endpoints);
       } catch (err) {
@@ -565,33 +577,25 @@ export const EnvironmentOverridesPage = ({
     setSaving(true);
     setSaveError(null);
 
+    const values: OverrideValues = {
+      typeEnvironmentConfigs: formState.componentTypeFormData,
+      traitEnvironmentConfigs: formState.traitFormDataMap,
+      workloadOverrides: formState.workloadFormData,
+    };
     let endpoints: EndpointFollowResult | undefined;
     try {
       if (pendingAction) {
-        // updateReleaseBinding handles create-or-update + sets releaseName
-        // This is the ONLY call needed — replaces both patchReleaseBindingOverrides and deploy/promote
-        const result = await client.updateReleaseBinding(
-          entity,
+        // One call creates or updates the binding, sets its release and
+        // saves the overrides.
+        const result = await adapter.runPendingAction(
           environmentName,
-          pendingAction.releaseName,
-          formState.componentTypeFormData,
-          formState.traitFormDataMap,
-          formState.workloadFormData,
-          releaseLine,
-          promotedFrom(pendingAction),
+          pendingAction,
+          values,
         );
         endpoints = result?.endpoints;
       } else {
-        // Plain save — use existing patchReleaseBindingOverrides
-        await client.patchReleaseBindingOverrides(
-          entity,
-          environmentName,
-          formState.componentTypeFormData,
-          formState.traitFormDataMap,
-          formState.workloadFormData,
-          undefined,
-          releaseLine,
-        );
+        // Plain save
+        await adapter.saveOverrides(environmentName, values);
       }
 
       setShowSaveConfirm(false);
@@ -610,6 +614,7 @@ export const EnvironmentOverridesPage = ({
           ? 'You do not have permission to perform this action. Contact your administrator.'
           : getErrorMessage(err),
       );
+      setStaleSave(err instanceof StaleOverridesError);
       setShowSaveConfirm(false);
     } finally {
       setSaving(false);
@@ -629,15 +634,7 @@ export const EnvironmentOverridesPage = ({
 
     try {
       if (deleteTarget === 'all') {
-        await client.patchReleaseBindingOverrides(
-          entity,
-          environmentName,
-          {},
-          {},
-          {},
-          undefined,
-          releaseLine,
-        );
+        await adapter.saveOverrides(environmentName, NO_OVERRIDES);
         setShowDeleteConfirm(false);
         onSaved();
         onBack();
@@ -665,6 +662,7 @@ export const EnvironmentOverridesPage = ({
           ? 'You do not have permission to perform this action. Contact your administrator.'
           : getErrorMessage(err),
       );
+      setStaleSave(err instanceof StaleOverridesError);
       setShowDeleteConfirm(false);
       setDeleteTarget(null);
     } finally {
@@ -750,6 +748,27 @@ export const EnvironmentOverridesPage = ({
       : `Review environment overrides in ${pendingAction.targetEnvironment} before promoting.`;
   };
 
+  const saveButton = (
+    <Button
+      onClick={handleSaveClick}
+      variant="contained"
+      color="primary"
+      disabled={
+        saving ||
+        deleting ||
+        loading ||
+        !!error ||
+        missingRequiredFields.length > 0 ||
+        isWorkloadRowEditing ||
+        saveDenied ||
+        (!pendingAction && totalChanges === 0) ||
+        (!!pendingAction && (deployPermissionLoading || !canDeploy))
+      }
+    >
+      {getSaveButtonText()}
+    </Button>
+  );
+
   // Header actions - show when content exists OR when there's a pending action (for Skip & Deploy)
   const showActions = !loading && !error && (hasAnyContent || pendingAction);
   const headerActions = showActions ? (
@@ -758,32 +777,40 @@ export const EnvironmentOverridesPage = ({
         <Button
           onClick={() => handleDeleteClick('all')}
           color="secondary"
-          disabled={deleting || saving || loading || !initialOverrides.hasAny}
+          disabled={
+            deleting ||
+            saving ||
+            loading ||
+            saveDenied ||
+            !initialOverrides.hasAny
+          }
         >
           Delete All
         </Button>
       )}
-      {pendingAction?.releaseName && environment.deployment.releaseName && (
-        <Tooltip
-          title={
-            pendingAction.type === 'promote'
-              ? "Compare the source release with this environment's current release"
-              : "Compare the selected release with this environment's current release"
-          }
-        >
-          <span>
-            <Button
-              onClick={() => setDiffOpen(true)}
-              variant="outlined"
-              startIcon={<CompareArrowsIcon fontSize="small" />}
-              disabled={saving || deleting}
-              style={{ marginRight: 8 }}
-            >
-              View release diff
-            </Button>
-          </span>
-        </Tooltip>
-      )}
+      {pendingAction?.releaseName &&
+        environment.deployment.releaseName &&
+        adapter.renderReleaseDiff && (
+          <Tooltip
+            title={
+              pendingAction.type === 'promote'
+                ? "Compare the source release with this environment's current release"
+                : "Compare the selected release with this environment's current release"
+            }
+          >
+            <span>
+              <Button
+                onClick={() => setDiffOpen(true)}
+                variant="outlined"
+                startIcon={<CompareArrowsIcon fontSize="small" />}
+                disabled={saving || deleting}
+                style={{ marginRight: 8 }}
+              >
+                View release diff
+              </Button>
+            </span>
+          </Tooltip>
+        )}
       {pendingAction && onPrevious && (
         <Button
           onClick={onPrevious}
@@ -794,32 +821,22 @@ export const EnvironmentOverridesPage = ({
           Previous
         </Button>
       )}
-      <Button
-        onClick={handleSaveClick}
-        variant="contained"
-        color="primary"
-        disabled={
-          saving ||
-          deleting ||
-          loading ||
-          !!error ||
-          missingRequiredFields.length > 0 ||
-          isWorkloadRowEditing ||
-          (!pendingAction && totalChanges === 0) ||
-          (!!pendingAction && (deployPermissionLoading || !canDeploy))
-        }
-      >
-        {getSaveButtonText()}
-      </Button>
+      {saveDeniedTooltip ? (
+        <Tooltip title={saveDeniedTooltip}>
+          <span>{saveButton}</span>
+        </Tooltip>
+      ) : (
+        saveButton
+      )}
     </>
   ) : null;
 
   // Render content for active tab
   const renderTabContent = () => {
-    if (activeTab === 'component' && schemas.componentTypeSchema) {
+    if (activeTab === typeTabId && schemas.componentTypeSchema) {
       return (
         <OverrideContent
-          title="Component Overrides"
+          title={`${kindLabel} Overrides`}
           schema={schemas.componentTypeSchema}
           formData={formState.componentTypeFormData}
           onChange={setComponentTypeFormData}
@@ -851,7 +868,7 @@ export const EnvironmentOverridesPage = ({
                   </Typography>
                 </Box>
                 <TraitParameters
-                  entity={entity}
+                  loadTraits={loadTraits}
                   traitInstanceName={traitName}
                 />
               </>
@@ -976,7 +993,8 @@ export const EnvironmentOverridesPage = ({
               align="center"
               style={{ marginBottom: 24 }}
             >
-              This component has no environment-specific overrides to configure.
+              This {kindName} has no environment-specific overrides to
+              configure.
             </Typography>
             <Button
               variant="contained"
@@ -1006,7 +1024,7 @@ export const EnvironmentOverridesPage = ({
                   <strong>Environment Overrides</strong>
                 </Typography>
                 <Typography variant="body2" color="textSecondary">
-                  Configure environment-specific settings for your component's
+                  Configure environment-specific settings for your {kindName}'s
                   containers, such as environment variables and file mounts.
                   These overrides apply only to the{' '}
                   <strong>{environment.name}</strong> environment.
@@ -1034,7 +1052,7 @@ export const EnvironmentOverridesPage = ({
                 }}
               >
                 <Typography variant="body2" color="textSecondary">
-                  No configuration options available for this component.
+                  No configuration options available for this {kindName}.
                 </Typography>
               </Box>
             )}
@@ -1049,6 +1067,7 @@ export const EnvironmentOverridesPage = ({
         changes={changes}
         environmentName={environment.name}
         saving={saving}
+        kindLabel={kindLabel}
       />
 
       <DeleteConfirmationDialog
@@ -1062,6 +1081,7 @@ export const EnvironmentOverridesPage = ({
         initialComponentTypeFormData={formState.initialComponentTypeFormData}
         initialTraitFormDataMap={formState.initialTraitFormDataMap}
         deleting={deleting}
+        kindLabel={kindLabel}
       />
 
       <UnsavedChangesDialog
@@ -1074,20 +1094,18 @@ export const EnvironmentOverridesPage = ({
         changeCount={totalChanges}
       />
 
-      {pendingAction?.releaseName && (
-        <ComponentReleaseDiffDialog
-          open={diffOpen}
-          onClose={() => setDiffOpen(false)}
-          upstreamEnvName={
+      {pendingAction?.releaseName &&
+        adapter.renderReleaseDiff?.({
+          open: diffOpen,
+          onClose: () => setDiffOpen(false),
+          upstreamEnvName:
             pendingAction.type === 'promote'
               ? pendingAction.sourceEnvironment
-              : 'Selected release'
-          }
-          upstreamReleaseName={pendingAction.releaseName}
-          environmentName={environment.name}
-          releaseName={environment.deployment.releaseName}
-        />
-      )}
+              : 'Selected release',
+          upstreamReleaseName: pendingAction.releaseName,
+          environmentName: environment.name,
+          releaseName: environment.deployment.releaseName,
+        })}
     </>
   );
 };

@@ -1,5 +1,5 @@
 import { LoggerService } from '@backstage/backend-plugin-api';
-import { CustomErrorBase } from '@backstage/errors';
+import { CustomErrorBase, NotFoundError } from '@backstage/errors';
 import {
   assertApiResponse,
   createOpenChoreoApiClient,
@@ -11,6 +11,10 @@ import type {
   AgentReleaseResource,
   AgentResource,
 } from '@openchoreo/backstage-plugin-common';
+import {
+  buildAgentReleaseSchema,
+  type AgentReleaseSchema,
+} from './agentReleaseSchema';
 
 /** Identifies an Agent by namespace and name. */
 export interface AgentRef {
@@ -181,6 +185,33 @@ export class AgentInfoService {
     );
     assertApiResponse(result, 'fetch agent release');
     return result.data;
+  }
+
+  /**
+   * Returns the schemas of the per-environment overrides of one of the
+   * agent's releases, built from the AgentType and trait specs the release
+   * froze, so the overrides of a binding validate against what it renders
+   * with rather than against the live types.
+   */
+  async fetchAgentReleaseSchema(
+    ref: AgentRef,
+    releaseName: string,
+    token?: string,
+  ): Promise<AgentReleaseSchema> {
+    const release = await this.fetchAgentRelease(
+      ref.namespaceName,
+      releaseName,
+      token,
+    );
+    // Release names are not scoped to an agent.
+    if (release.spec?.owner?.agentName !== ref.agentName) {
+      throw new NotFoundError(
+        `Agent ${ref.agentName} has no release ${releaseName}`,
+      );
+    }
+    return buildAgentReleaseSchema(release, message =>
+      this.logger.warn(message),
+    );
   }
 
   /**

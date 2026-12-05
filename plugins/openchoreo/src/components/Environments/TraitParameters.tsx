@@ -2,9 +2,7 @@ import { useEffect, useState } from 'react';
 import { Box, Typography, Chip, IconButton, Collapse } from '@material-ui/core';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import { makeStyles } from '@material-ui/core/styles';
-import { Entity } from '@backstage/catalog-model';
-import { useApi } from '@backstage/core-plugin-api';
-import { openChoreoClientApiRef } from '../../api/OpenChoreoClientApi';
+import type { ComponentTrait } from '../../api/OpenChoreoClientApi';
 
 const useStyles = makeStyles(theme => ({
   container: {
@@ -66,16 +64,16 @@ const useStyles = makeStyles(theme => ({
 }));
 
 interface TraitParametersProps {
-  entity: Entity;
+  /** Loads the trait instances of the Component or Agent. */
+  loadTraits: () => Promise<ComponentTrait[]>;
   traitInstanceName: string;
 }
 
 export const TraitParameters: React.FC<TraitParametersProps> = ({
-  entity,
+  loadTraits,
   traitInstanceName,
 }) => {
   const classes = useStyles();
-  const client = useApi(openChoreoClientApiRef);
   const [parameters, setParameters] = useState<Record<string, unknown> | null>(
     null,
   );
@@ -88,7 +86,7 @@ export const TraitParameters: React.FC<TraitParametersProps> = ({
       try {
         setLoading(true);
         setError(null);
-        const traits = await client.fetchComponentTraits(entity);
+        const traits = await loadTraits();
         const trait = traits.find(t => t.instanceName === traitInstanceName);
         if (trait) {
           setParameters(trait.parameters || {});
@@ -103,7 +101,7 @@ export const TraitParameters: React.FC<TraitParametersProps> = ({
     };
 
     fetchTraitParameters();
-  }, [client, entity, traitInstanceName]);
+  }, [loadTraits, traitInstanceName]);
 
   if (loading) {
     return null; // Silent loading to avoid flicker

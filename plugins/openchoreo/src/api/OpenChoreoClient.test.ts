@@ -596,6 +596,59 @@ describe('OpenChoreoClient — agents', () => {
     });
   });
 
+  it('reads the override schemas of a release and saves overrides against those loaded', async () => {
+    fetchMock.mockImplementation(async () => makeJsonResponse({}));
+    const target = {
+      agentName: 'support-triage',
+      projectName: 'support-desk',
+      namespaceName: 'default',
+    };
+    const overrides = {
+      agentTypeEnvironmentConfigs: { replicas: 2 },
+      traitEnvironmentConfigs: {},
+      workloadOverrides: { container: { env: [] } },
+    };
+    const loaded = { agentTypeEnvironmentConfigs: { replicas: 1 } };
+
+    await client.fetchAgentReleaseSchema(
+      agentEntity as any,
+      'support-triage-8bbc496dd',
+    );
+    await client.patchAgentReleaseBindingOverrides(
+      agentEntity as any,
+      'development',
+      overrides,
+      loaded,
+    );
+    await client.updateAgentReleaseBinding(
+      agentEntity as any,
+      'staging',
+      'support-triage-8bbc496dd',
+      { overrides, expectedOverrides: {} },
+    );
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      `${BASE_URL}/agent-release-schema?namespaceName=default&agentName=support-triage&releaseName=support-triage-8bbc496dd`,
+    );
+    const [patchUrl, patch] = fetchMock.mock.calls[1];
+    expect(patchUrl).toBe(`${BASE_URL}/patch-agent-release-binding`);
+    expect(patch.method).toBe('PATCH');
+    expect(JSON.parse(patch.body)).toEqual({
+      ...target,
+      environment: 'development',
+      ...overrides,
+      expectedOverrides: loaded,
+    });
+    const [, update] = fetchMock.mock.calls[2];
+    expect(JSON.parse(update.body)).toEqual({
+      ...target,
+      environment: 'staging',
+      releaseName: 'support-triage-8bbc496dd',
+      ...overrides,
+      expectedOverrides: {},
+    });
+  });
+
   it('reads the resource tree, events and pod logs of an agent binding', async () => {
     fetchMock.mockImplementation(async () => makeJsonResponse({}));
 

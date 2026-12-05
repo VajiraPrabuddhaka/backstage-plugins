@@ -20,6 +20,8 @@ interface SaveConfirmationDialogProps {
   changes: GroupedChanges;
   environmentName: string;
   saving: boolean;
+  /** The kind whose overrides change, as the type's section names it. */
+  kindLabel?: string;
 }
 
 export const SaveConfirmationDialog: FC<SaveConfirmationDialogProps> = ({
@@ -29,6 +31,7 @@ export const SaveConfirmationDialog: FC<SaveConfirmationDialogProps> = ({
   changes,
   environmentName,
   saving,
+  kindLabel = 'Component',
 }) => {
   const totalChanges =
     changes.component.length +
@@ -44,7 +47,7 @@ export const SaveConfirmationDialog: FC<SaveConfirmationDialogProps> = ({
 
     if (changes.component.length > 0) {
       result.push({
-        title: 'Component Overrides',
+        title: `${kindLabel} Overrides`,
         changes: changes.component,
       });
     }
@@ -67,7 +70,7 @@ export const SaveConfirmationDialog: FC<SaveConfirmationDialogProps> = ({
     }
 
     return result;
-  }, [changes]);
+  }, [changes, kindLabel]);
 
   return (
     <Dialog

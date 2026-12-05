@@ -13,6 +13,10 @@ import {
   type ResourceTreeBindingKind,
 } from './services/EnvironmentService/EnvironmentInfoService';
 import { ComponentEndpointFollowService } from './services/EnvironmentService/ComponentEndpointFollowService';
+import {
+  agentOverridesFrom,
+  hasAgentOverrides,
+} from './services/EnvironmentService/agentBindingOverrides';
 import { BuildInfoService } from './services/BuildService/BuildInfoService';
 import {
   CellDiagramService,
@@ -1722,6 +1726,25 @@ export async function createRouter({
     });
   });
 
+  // The schemas of an agent's per-environment overrides, from the specs one
+  // of its releases froze, for the Configure overrides page of its Deploy
+  // tab. Shaped like /component-release-schema.
+  router.get('/agent-release-schema', async (req, res) => {
+    const ref = requireAgentQuery(req.query);
+    const { releaseName } = req.query;
+    if (!releaseName) {
+      throw new InputError('releaseName is a required query parameter');
+    }
+    res.json({
+      success: true,
+      data: await agentInfoService.fetchAgentReleaseSchema(
+        ref,
+        releaseName as string,
+        getUserTokenFromRequest(req),
+      ),
+    });
+  });
+
   // The Deploy tab of an Agent: every environment of the project's pipeline
   // with the binding there, and the routes that deploy, promote, roll back
   // and undeploy. Bindings are found by owner and environment, not by name.
@@ -1749,7 +1772,9 @@ export async function createRouter({
   });
 
   // Deploy, promote or roll back: moves the binding in the environment to
-  // releaseName, or creates one there.
+  // releaseName, or creates one there. From the overrides page, the binding
+  // gets the overrides in the body too, checked against expectedOverrides as
+  // on /patch-agent-release-binding.
   router.put('/update-agent-release-binding', requireAuth, async (req, res) => {
     const { environment, releaseName } = req.body;
     if (!environment || !releaseName) {
@@ -1757,17 +1782,55 @@ export async function createRouter({
         'environment and releaseName are required in request body',
       );
     }
+    const overrides = hasAgentOverrides(req.body)
+      ? agentOverridesFrom(req.body, 'request body')
+      : undefined;
+    const expectedOverrides = agentOverridesFrom(
+      req.body.expectedOverrides,
+      'expectedOverrides',
+    );
     res.json(
       await environmentInfoService.updateAgentReleaseBinding(
         {
           ...requireAgentDeployTarget(req.body),
           environment: environment as string,
           releaseName: releaseName as string,
+          ...(overrides ? { overrides } : {}),
+          ...(overrides && expectedOverrides ? { expectedOverrides } : {}),
         },
         getUserTokenFromRequest(req),
       ),
     );
   });
+
+  // Saves the overrides of an agent in an environment, from the Configure
+  // overrides page, keeping the release the environment runs. The page sends
+  // the overrides it loaded as expectedOverrides, so a save fails with 409
+  // when someone changed them since, rather than overwriting that change.
+  router.patch(
+    '/patch-agent-release-binding',
+    requireAuth,
+    async (req, res) => {
+      const { environment } = req.body;
+      if (!environment) {
+        throw new InputError('environment is required in request body');
+      }
+      res.json(
+        await environmentInfoService.patchAgentReleaseBindingOverrides(
+          {
+            ...requireAgentDeployTarget(req.body),
+            environment: environment as string,
+            overrides: agentOverridesFrom(req.body, 'request body') ?? {},
+            expectedOverrides: agentOverridesFrom(
+              req.body.expectedOverrides,
+              'expectedOverrides',
+            ),
+          },
+          getUserTokenFromRequest(req),
+        ),
+      );
+    },
+  );
 
   router.delete(
     '/delete-agent-release-binding',

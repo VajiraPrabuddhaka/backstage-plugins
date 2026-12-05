@@ -39,6 +39,7 @@ function createMockServices() {
       deleteEndpointReleaseBinding: jest.fn(),
       fetchAgentEnvironmentInfo: jest.fn(),
       updateAgentReleaseBinding: jest.fn(),
+      patchAgentReleaseBindingOverrides: jest.fn(),
       deleteAgentReleaseBinding: jest.fn(),
       fetchResourceTree: jest.fn(),
       fetchResourceEvents: jest.fn(),
@@ -104,6 +105,7 @@ function createMockServices() {
       setAutoDeploy: jest.fn(),
       fetchAgentReleases: jest.fn(),
       fetchAgentRelease: jest.fn(),
+      fetchAgentReleaseSchema: jest.fn(),
       fetchAgentReleaseBindings: jest.fn(),
       fetchAgentCard: jest.fn(),
       invokeAgent: jest.fn(),
@@ -1654,6 +1656,123 @@ describe('createRouter', () => {
       expect(
         services.environmentInfoService.updateAgentReleaseBinding,
       ).not.toHaveBeenCalled();
+    });
+
+    it('PUT /update-agent-release-binding passes on the overrides it deploys with', async () => {
+      services.environmentInfoService.updateAgentReleaseBinding.mockResolvedValue(
+        {},
+      );
+
+      const response = await request(app)
+        .put('/update-agent-release-binding')
+        .send({
+          ...deployTarget,
+          environment: 'staging',
+          releaseName: 'billing-agent-76bf665467',
+          agentTypeEnvironmentConfigs: { replicas: 2 },
+          workloadOverrides: { container: { env: [] } },
+          expectedOverrides: {},
+        });
+
+      expect(response.status).toBe(200);
+      expect(
+        services.environmentInfoService.updateAgentReleaseBinding,
+      ).toHaveBeenCalledWith(
+        {
+          ...deployTarget,
+          environment: 'staging',
+          releaseName: 'billing-agent-76bf665467',
+          overrides: {
+            agentTypeEnvironmentConfigs: { replicas: 2 },
+            workloadOverrides: { container: { env: [] } },
+          },
+          expectedOverrides: {},
+        },
+        'mock-user-token',
+      );
+    });
+
+    it('PATCH /patch-agent-release-binding saves the overrides against those loaded', async () => {
+      services.environmentInfoService.patchAgentReleaseBindingOverrides.mockResolvedValue(
+        {},
+      );
+      const loaded = { agentTypeEnvironmentConfigs: { replicas: 1 } };
+
+      const response = await request(app)
+        .patch('/patch-agent-release-binding')
+        .send({
+          ...deployTarget,
+          environment: 'development',
+          agentTypeEnvironmentConfigs: { replicas: 2 },
+          traitEnvironmentConfigs: {},
+          workloadOverrides: {},
+          expectedOverrides: loaded,
+        });
+
+      expect(response.status).toBe(200);
+      expect(
+        services.environmentInfoService.patchAgentReleaseBindingOverrides,
+      ).toHaveBeenCalledWith(
+        {
+          ...deployTarget,
+          environment: 'development',
+          overrides: {
+            agentTypeEnvironmentConfigs: { replicas: 2 },
+            traitEnvironmentConfigs: {},
+            workloadOverrides: {},
+          },
+          expectedOverrides: loaded,
+        },
+        'mock-user-token',
+      );
+    });
+
+    it('PATCH /patch-agent-release-binding refuses overrides that are not objects', async () => {
+      const response = await request(app)
+        .patch('/patch-agent-release-binding')
+        .send({
+          ...deployTarget,
+          environment: 'development',
+          workloadOverrides: 'none',
+        });
+
+      expect(response.status).toBe(400);
+      expect(
+        services.environmentInfoService.patchAgentReleaseBindingOverrides,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('GET /agent-release-schema reads the schemas of a release of the agent', async () => {
+      const schema = { type: 'object', properties: {} };
+      services.agentInfoService.fetchAgentReleaseSchema.mockResolvedValue(
+        schema,
+      );
+      const query = {
+        namespaceName: 'default',
+        agentName: 'billing-agent',
+        releaseName: 'billing-agent-76bf665467',
+      };
+
+      const response = await request(app)
+        .get('/agent-release-schema')
+        .query(query);
+      const missing = await request(app)
+        .get('/agent-release-schema')
+        .query({ namespaceName: 'default', agentName: 'billing-agent' });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ success: true, data: schema });
+      expect(missing.status).toBe(400);
+      expect(
+        services.agentInfoService.fetchAgentReleaseSchema,
+      ).toHaveBeenCalledTimes(1);
+      expect(
+        services.agentInfoService.fetchAgentReleaseSchema,
+      ).toHaveBeenCalledWith(
+        { namespaceName: 'default', agentName: 'billing-agent' },
+        'billing-agent-76bf665467',
+        'mock-user-token',
+      );
     });
 
     it('DELETE /delete-agent-release-binding forwards to the service', async () => {

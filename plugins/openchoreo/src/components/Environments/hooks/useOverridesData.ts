@@ -1,10 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { JSONSchema7 } from 'json-schema';
-import { Entity } from '@backstage/catalog-model';
-import { useApi } from '@backstage/core-plugin-api';
-import { useReleaseLine } from '@openchoreo/backstage-plugin-react';
-import { openChoreoClientApiRef } from '../../../api/OpenChoreoClientApi';
 import { getSchemaDefaults } from '../overridesUtils';
+import type { OverridesAdapter } from '../overridesAdapter';
 import type { ModelsWorkload } from '@openchoreo/backstage-plugin-common';
 
 /**
@@ -17,16 +14,6 @@ interface FormInitFlags {
   component: boolean;
   traits: Record<string, boolean>;
   workload: boolean;
-}
-
-interface ReleaseBinding {
-  name: string;
-  environment: string;
-  componentTypeEnvironmentConfigs?: Record<string, unknown>;
-  traitEnvironmentConfigs?: Record<string, Record<string, unknown>>;
-  workloadOverrides?: {
-    container?: any;
-  };
 }
 
 export interface OverridesFormState {
@@ -85,17 +72,15 @@ const hasActualWorkloadData = (workloadOverrides: any): boolean => {
 
 /**
  * Hook for loading and managing environment overrides data.
- * Fetches schema and existing bindings for an environment.
+ * Loads the schema and the existing binding for an environment through
+ * `load`, the overrides adapter of a Component or an Agent.
  */
 export function useOverridesData(
-  entity: Entity,
+  load: OverridesAdapter['load'],
   environmentName: string | undefined,
   releaseName: string | undefined,
   isOpen: boolean,
 ): UseOverridesDataReturn {
-  const client = useApi(openChoreoClientApiRef);
-  const { releaseLine } = useReleaseLine();
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -181,72 +166,42 @@ export function useOverridesData(
     };
 
     try {
-      // Fetch schema for the release
-      const schemaResponse = await client.fetchComponentReleaseSchema(
-        entity,
-        releaseName,
-      );
+      // Load the schemas for the release, the binding in the environment,
+      // and the workload the release froze
+      const snapshot = await load(environmentName ?? '', releaseName);
 
       // Store component type schema for later use
       let compTypeOverridesSchema: JSONSchema7 | null = null;
 
-      if (schemaResponse.success && schemaResponse.data) {
-        const wrappedSchema = schemaResponse.data as {
-          properties?: {
-            componentTypeEnvironmentConfigs?: JSONSchema7;
-            traitEnvironmentConfigs?: {
-              properties?: Record<string, JSONSchema7>;
-            };
-          };
-        };
-        const compTypeOverrides =
-          wrappedSchema.properties?.componentTypeEnvironmentConfigs;
-        const traitEnvironmentConfigs =
-          wrappedSchema.properties?.traitEnvironmentConfigs;
-
-        if (compTypeOverrides) {
-          compTypeOverridesSchema = compTypeOverrides as JSONSchema7;
-          setComponentTypeSchema(compTypeOverridesSchema);
-        }
-
-        if (traitEnvironmentConfigs?.properties) {
-          const traitSchemas: Record<string, JSONSchema7> = {};
-          Object.entries(traitEnvironmentConfigs.properties).forEach(
-            ([traitName, schema]) => {
-              traitSchemas[traitName] = schema as JSONSchema7;
-            },
-          );
-          setTraitSchemasMap(traitSchemas);
-
-          // Initialize expanded state for each trait
-          const newExpandedSections: Record<string, boolean> = {
-            component: true,
-            workload: false,
-          };
-          Object.keys(traitSchemas).forEach(traitName => {
-            newExpandedSections[`trait-${traitName}`] = false;
-          });
-          setExpandedSections(newExpandedSections);
-        }
-      } else {
-        throw new Error('Failed to fetch schema');
+      if (snapshot.typeSchema) {
+        compTypeOverridesSchema = snapshot.typeSchema;
+        setComponentTypeSchema(compTypeOverridesSchema);
       }
 
-      // Fetch existing bindings to get current overrides
-      const bindingsResponse = await client.fetchReleaseBindings(
-        entity,
-        releaseLine,
-      );
+      if (snapshot.traitSchemas) {
+        const traitSchemas: Record<string, JSONSchema7> = {
+          ...snapshot.traitSchemas,
+        };
+        setTraitSchemasMap(traitSchemas);
 
-      if (bindingsResponse.success && bindingsResponse.data?.items) {
-        const bindings = bindingsResponse.data.items as ReleaseBinding[];
-        const currentBinding = bindings.find(
-          b => b.environment?.toLowerCase() === environmentName?.toLowerCase(),
-        );
+        // Initialize expanded state for each trait
+        const newExpandedSections: Record<string, boolean> = {
+          component: true,
+          workload: false,
+        };
+        Object.keys(traitSchemas).forEach(traitName => {
+          newExpandedSections[`trait-${traitName}`] = false;
+        });
+        setExpandedSections(newExpandedSections);
+      }
+
+      // undefined when the bindings could not be read
+      if (snapshot.binding !== undefined) {
+        const currentBinding = snapshot.binding;
 
         if (currentBinding) {
           const componentOverrides =
-            currentBinding.componentTypeEnvironmentConfigs || {};
+            currentBinding.typeEnvironmentConfigs || {};
 
           // Track whether actual component overrides exist from backend
           const hasActualComponent = Object.keys(componentOverrides).length > 0;
@@ -283,13 +238,8 @@ export function useOverridesData(
           const hasActualWorkload = hasActualWorkloadData(workloadOverrides);
           setHasActualWorkloadOverrides(hasActualWorkload);
 
-          // Fetch base workload from component release (snapshotted workload at release time)
-          const releaseResponse = await client.fetchComponentRelease(
-            entity,
-            releaseName!,
-          );
-          const workloadInfo = (releaseResponse?.data?.spec?.workload ??
-            null) as ModelsWorkload | null;
+          // Base workload from the release (snapshotted workload at release time)
+          const workloadInfo = snapshot.baseWorkload;
           setBaseWorkloadData(workloadInfo);
 
           // If no workload overrides exist, populate container structure from base workload
@@ -315,13 +265,8 @@ export function useOverridesData(
           setTraitFormDataMap({});
           setInitialTraitFormDataMap({});
 
-          // Fetch base workload from component release (snapshotted workload at release time)
-          const releaseResponse = await client.fetchComponentRelease(
-            entity,
-            releaseName!,
-          );
-          const workloadInfo = (releaseResponse?.data?.spec?.workload ??
-            null) as ModelsWorkload | null;
+          // Base workload from the release (snapshotted workload at release time)
+          const workloadInfo = snapshot.baseWorkload;
           setBaseWorkloadData(workloadInfo);
 
           // Populate container structure from base workload
@@ -346,7 +291,7 @@ export function useOverridesData(
     } finally {
       setLoading(false);
     }
-  }, [entity, client, environmentName, releaseName, releaseLine]);
+  }, [load, environmentName, releaseName]);
 
   useEffect(() => {
     if (isOpen && environmentName) {

@@ -211,10 +211,13 @@ function LocationProbe() {
   );
 }
 
-function renderList(client: ReturnType<typeof mockClient>) {
+function renderList(
+  client: ReturnType<typeof mockClient>,
+  initialState?: unknown,
+) {
   const Wrapper = createQueryWrapper([[openChoreoClientApiRef, client]]);
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/', state: initialState }]}>
       <Wrapper>
         <EntityProvider entity={ENTITY}>
           <AgentEnvironmentsList />
@@ -339,6 +342,138 @@ describe('AgentEnvironmentsList', () => {
     );
     expect(await screen.findByTestId('notification')).toHaveTextContent(
       `Promoted ${NEW} to Staging`,
+    );
+  });
+
+  it('opens the overrides page to set required overrides before a promote', async () => {
+    const client = {
+      ...mockClient([devEnv(), stagingEnv()]),
+      fetchAgentReleaseSchema: jest.fn().mockResolvedValue({
+        success: true,
+        data: {
+          type: 'object',
+          properties: {
+            agentTypeEnvironmentConfigs: {
+              type: 'object',
+              required: ['apiBaseUrl'],
+              properties: { apiBaseUrl: { type: 'string' } },
+            },
+          },
+        },
+      }),
+    };
+    renderList(client);
+
+    const devTile = await screen.findByRole('button', {
+      name: 'Select environment Development',
+    });
+    fireEvent.click(
+      within(devTile).getByRole('button', {
+        name: 'Promote Development to Staging',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        `/catalog/default/agent/support-triage/environments/overrides/staging?action=promote&release=${NEW}&target=Staging&source=Development`,
+      ),
+    );
+    expect(client.fetchAgentReleaseSchema).toHaveBeenCalledWith(ENTITY, NEW);
+    expect(client.updateAgentReleaseBinding).not.toHaveBeenCalled();
+  });
+
+  it('promotes when the target sets the required overrides already', async () => {
+    const staging = stagingEnv({
+      bindingName: 'support-triage-staging',
+      releaseName: OLD,
+      status: 'Ready',
+      binding: bindingFixture({}, 'staging'),
+    });
+    staging.binding!.spec!.agentTypeEnvironmentConfigs = {
+      apiBaseUrl: 'https://billing.staging.example.com',
+    };
+    const client = {
+      ...mockClient([devEnv(), staging]),
+      fetchAgentReleaseSchema: jest.fn().mockResolvedValue({
+        success: true,
+        data: {
+          type: 'object',
+          properties: {
+            agentTypeEnvironmentConfigs: {
+              type: 'object',
+              required: ['apiBaseUrl'],
+              properties: { apiBaseUrl: { type: 'string' } },
+            },
+          },
+        },
+      }),
+    };
+    renderList(client);
+
+    const devTile = await screen.findByRole('button', {
+      name: 'Select environment Development',
+    });
+    fireEvent.click(
+      within(devTile).getByRole('button', {
+        name: 'Promote Development to Staging',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(client.updateAgentReleaseBinding).toHaveBeenCalledWith(
+        ENTITY,
+        'staging',
+        NEW,
+      ),
+    );
+  });
+
+  it('opens the overrides of an environment', async () => {
+    renderList(mockClient([devEnv(), stagingEnv()]));
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Configure overrides' }),
+    );
+
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/catalog/default/agent/support-triage/environments/overrides/development',
+    );
+  });
+
+  it('keeps the overrides closed without permission to modify the binding', async () => {
+    mockPermissions.update = {
+      canUpdate: false,
+      loading: false,
+      deniedTooltip: 'You do not have permission to modify the binding',
+    };
+    renderList(mockClient([devEnv(), stagingEnv()]));
+
+    expect(
+      await screen.findByRole('button', { name: 'Configure overrides' }),
+    ).toBeDisabled();
+  });
+
+  it('shows an environment whose overrides were saved as rolling out', async () => {
+    const env = devEnv();
+    env.binding!.status!.observedGeneration = 8;
+    renderList(mockClient([env, stagingEnv()]), {
+      agentBindingChange: {
+        environment: 'development',
+        observedBefore: 8,
+        message: `Promoted ${NEW} to Development`,
+      },
+    });
+
+    const devTile = await screen.findByRole('button', {
+      name: 'Select environment Development',
+    });
+    await waitFor(() =>
+      expect(within(devTile).getByTestId('status-badge')).toHaveTextContent(
+        'pending',
+      ),
+    );
+    expect(screen.getByTestId('notification')).toHaveTextContent(
+      `Promoted ${NEW} to Development`,
     );
   });
 

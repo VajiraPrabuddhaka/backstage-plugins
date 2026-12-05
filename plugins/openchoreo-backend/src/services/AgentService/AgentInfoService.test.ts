@@ -162,6 +162,75 @@ describe('AgentInfoService', () => {
     ).rejects.toMatchObject({ name: 'NotFoundError' });
   });
 
+  describe('fetchAgentReleaseSchema', () => {
+    const replicas = { type: 'integer', default: 1 };
+    const agentRelease = (agentName: string) => ({
+      metadata: { name: 'support-triage-8bbc496dd', namespace: 'default' },
+      spec: {
+        owner: { projectName: 'support-desk', agentName },
+        agentType: {
+          kind: 'AgentType',
+          name: 'support-desk-agent',
+          spec: {
+            environmentConfigs: {
+              openAPIV3Schema: {
+                type: 'object',
+                properties: { replicas },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    it('builds the schemas from the release the agent cut', async () => {
+      mockGET.mockResolvedValueOnce(
+        createOkResponse(agentRelease('support-triage')),
+      );
+
+      const schema = await createService().fetchAgentReleaseSchema(
+        ref,
+        'support-triage-8bbc496dd',
+        'token',
+      );
+
+      expect(schema).toEqual({
+        type: 'object',
+        properties: {
+          agentTypeEnvironmentConfigs: {
+            type: 'object',
+            properties: { replicas },
+          },
+        },
+      });
+      expect(mockGET).toHaveBeenCalledWith(
+        '/api/v1/namespaces/{namespaceName}/agentreleases/{agentReleaseName}',
+        {
+          params: {
+            path: {
+              namespaceName: 'default',
+              agentReleaseName: 'support-triage-8bbc496dd',
+            },
+          },
+        },
+      );
+    });
+
+    it("refuses another agent's release", async () => {
+      mockGET.mockResolvedValueOnce(
+        createOkResponse(agentRelease('billing-agent')),
+      );
+
+      await expect(
+        createService().fetchAgentReleaseSchema(
+          ref,
+          'support-triage-8bbc496dd',
+          'token',
+        ),
+      ).rejects.toMatchObject({ name: 'NotFoundError' });
+    });
+  });
+
   describe('A2A proxy', () => {
     const binding = {
       namespaceName: 'default',

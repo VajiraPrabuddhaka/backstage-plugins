@@ -29,6 +29,8 @@ interface DeleteConfirmationDialogProps {
   initialComponentTypeFormData: any;
   initialTraitFormDataMap: Record<string, any>;
   deleting: boolean;
+  /** The kind whose overrides go, as the messages name the type's section. */
+  kindLabel?: string;
 }
 
 export const DeleteConfirmationDialog: FC<DeleteConfirmationDialogProps> = ({
@@ -39,6 +41,7 @@ export const DeleteConfirmationDialog: FC<DeleteConfirmationDialogProps> = ({
   initialComponentTypeFormData,
   initialTraitFormDataMap,
   deleting,
+  kindLabel = 'Component',
 }) => {
   const classes = useStyles();
   const hasInitialComponentTypeOverrides =
@@ -50,7 +53,7 @@ export const DeleteConfirmationDialog: FC<DeleteConfirmationDialogProps> = ({
       const items: string[] = [];
       if (hasInitialComponentTypeOverrides) {
         items.push(
-          `Component overrides (${
+          `${kindLabel} overrides (${
             Object.keys(initialComponentTypeFormData).length
           } fields)`,
         );
@@ -85,8 +88,8 @@ export const DeleteConfirmationDialog: FC<DeleteConfirmationDialogProps> = ({
     } else if (deleteTarget === 'component') {
       return (
         <Typography variant="body2" color="textSecondary">
-          Delete component-type overrides? This will revert these settings to
-          defaults.
+          Delete {kindLabel.toLowerCase()}-type overrides? This will revert
+          these settings to defaults.
         </Typography>
       );
     }

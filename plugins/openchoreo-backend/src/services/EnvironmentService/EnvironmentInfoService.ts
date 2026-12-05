@@ -37,6 +37,12 @@ import { toEndpointInvokeURLs } from './endpointUrls';
 
 import { applyComponentEndpointUrls } from './componentEndpointUrls';
 import { listComponentEndpoints } from '../EndpointService/componentEndpoints';
+import {
+  normalizeAgentOverrides,
+  sameAgentOverrides,
+  withAgentOverrides,
+  type AgentBindingOverrides,
+} from './agentBindingOverrides';
 
 type ModelsEnvironment = EnvironmentResponse;
 
@@ -3020,7 +3026,10 @@ export class EnvironmentInfoService implements EnvironmentService {
    * Runs an AgentRelease in an environment: moves the binding there to the
    * release, or creates `<agent>-<environment>` when the agent has no binding
    * there yet. Deploying to the first environment, promoting to the next one
-   * and rolling back to an earlier release all come down to this.
+   * and rolling back to an earlier release all come down to this. With
+   * `overrides`, the binding also gets them, as when the overrides page
+   * deploys or promotes; `expectedOverrides` then guards an existing binding
+   * as in patchAgentReleaseBindingOverrides.
    */
   async updateAgentReleaseBinding(
     request: {
@@ -3029,6 +3038,8 @@ export class EnvironmentInfoService implements EnvironmentService {
       namespaceName: string;
       environment: string;
       releaseName: string;
+      overrides?: AgentBindingOverrides;
+      expectedOverrides?: AgentBindingOverrides;
     },
     token?: string,
   ) {
@@ -3037,14 +3048,19 @@ export class EnvironmentInfoService implements EnvironmentService {
       token,
       logger: this.logger,
     });
+    const change = {
+      releaseName: request.releaseName,
+      overrides: request.overrides,
+      expectedOverrides: request.expectedOverrides,
+    };
 
     const existing = await this.findAgentBindingForEnv(client, request);
     if (existing?.metadata?.name) {
-      return this.moveAgentBinding(
+      return this.changeAgentBinding(
         client,
         request.namespaceName,
         existing.metadata.name,
-        request.releaseName,
+        change,
       );
     }
 
@@ -3063,6 +3079,7 @@ export class EnvironmentInfoService implements EnvironmentService {
             environment: request.environment,
             releaseName: request.releaseName,
             state: 'Active',
+            ...normalizeAgentOverrides(request.overrides),
           },
         },
       },
@@ -3075,11 +3092,11 @@ export class EnvironmentInfoService implements EnvironmentService {
       );
       const created = await this.findAgentBindingForEnv(client, request);
       if (created?.metadata?.name) {
-        return this.moveAgentBinding(
+        return this.changeAgentBinding(
           client,
           request.namespaceName,
           created.metadata.name,
-          request.releaseName,
+          change,
         );
       }
     }
@@ -3091,16 +3108,65 @@ export class EnvironmentInfoService implements EnvironmentService {
   }
 
   /**
-   * Moves an existing AgentReleaseBinding to another release. The API
-   * replaces the spec, labels and annotations of a binding on update and its
-   * objects carry no resourceVersion, so the binding is read afresh and sent
-   * back whole, with only spec.releaseName changed.
+   * Saves the overrides of an Agent's binding in an environment, leaving the
+   * release it runs as it is: someone may have promoted the environment since
+   * the overrides were read. The API has no resourceVersion to make the write
+   * conditional on, so with `expectedOverrides`, the overrides as the caller
+   * read them, the save fails with a ConflictError when the binding's
+   * overrides are no longer those, rather than overwriting a change made
+   * since.
    */
-  private async moveAgentBinding(
+  async patchAgentReleaseBindingOverrides(
+    request: {
+      agentName: string;
+      projectName: string;
+      namespaceName: string;
+      environment: string;
+      overrides: AgentBindingOverrides;
+      expectedOverrides?: AgentBindingOverrides;
+    },
+    token?: string,
+  ) {
+    const client = createOpenChoreoApiClient({
+      baseUrl: this.baseUrl,
+      token,
+      logger: this.logger,
+    });
+
+    const existing = await this.findAgentBindingForEnv(client, request);
+    if (!existing?.metadata?.name) {
+      throw new NotFoundError(
+        `Agent ${request.agentName} has no binding in environment ${request.environment}`,
+      );
+    }
+    return this.changeAgentBinding(
+      client,
+      request.namespaceName,
+      existing.metadata.name,
+      {
+        overrides: request.overrides,
+        expectedOverrides: request.expectedOverrides,
+      },
+    );
+  }
+
+  /**
+   * Changes an existing AgentReleaseBinding: moves it to another release,
+   * replaces its overrides, or both. The API replaces the spec, labels and
+   * annotations of a binding on update and its objects carry no
+   * resourceVersion, so the binding is read afresh and sent back whole, with
+   * only those fields changed. With `expectedOverrides`, it fails with a
+   * ConflictError when the overrides read afresh differ from those.
+   */
+  private async changeAgentBinding(
     client: OpenChoreoApiClient,
     namespaceName: string,
     bindingName: string,
-    releaseName: string,
+    change: {
+      releaseName?: string;
+      overrides?: AgentBindingOverrides;
+      expectedOverrides?: AgentBindingOverrides;
+    },
   ) {
     const path = { namespaceName, agentReleaseBindingName: bindingName };
     const current = await client.GET(
@@ -3109,14 +3175,27 @@ export class EnvironmentInfoService implements EnvironmentService {
     );
     assertApiResponse(current, 'fetch agent release binding');
 
+    let spec = current.data.spec!;
+    if (change.overrides) {
+      if (
+        change.expectedOverrides &&
+        !sameAgentOverrides(spec, change.expectedOverrides)
+      ) {
+        throw new ConflictError(
+          `The overrides in ${spec.environment} changed since they were loaded. Load them again to see the change, then make yours.`,
+        );
+      }
+      spec = withAgentOverrides(spec, change.overrides);
+    }
+    if (change.releaseName) {
+      spec = { ...spec, releaseName: change.releaseName };
+    }
+
     const { data, error, response } = await client.PUT(
       '/api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}',
       {
         params: { path },
-        body: {
-          ...current.data,
-          spec: { ...current.data.spec!, releaseName },
-        },
+        body: { ...current.data, spec },
       },
     );
     assertApiResponse(

@@ -15,6 +15,13 @@ export function isNotFoundError(error: unknown): boolean {
 }
 
 /**
+ * Checks if an error is a 409 Conflict response from the backend.
+ */
+export function isConflictError(error: unknown): boolean {
+  return error instanceof ResponseError && error.statusCode === 409;
+}
+
+/**
  * Tries to extract a detail message from embedded JSON in a string.
  *
  * Backstage's ResponseError wraps non-standard error bodies into a synthetic

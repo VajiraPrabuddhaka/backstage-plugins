@@ -1,9 +1,11 @@
 import type { AgentDeployEnvironment } from '../../api/OpenChoreoClientApi';
 import { bindingFixture } from '../AgentOverview/testFixtures';
 import {
+  agentBindingChangeOf,
   agentEndpointUrls,
   computeAgentReleaseDrift,
   deriveAgentEnvBadgeStatus,
+  overridesActionFor,
   pendingItems,
   releaseDeployments,
   releaseMove,
@@ -211,5 +213,48 @@ describe('pendingItems', () => {
     ]);
     expect(pendingItems(undefined)).toEqual([]);
     expect(pendingItems(bindingFixture())).toEqual([]);
+  });
+});
+
+describe('overridesActionFor', () => {
+  const envs = [
+    env('Development', {
+      ...deployed('r2', 'Ready'),
+      promotionTargets: [{ name: 'Staging', resourceName: 'staging' }],
+    }),
+    env('Staging', deployed('r1', 'Ready')),
+  ];
+
+  it('promotes from the environment that runs the release', () => {
+    expect(overridesActionFor(envs, 'staging', 'r2', true)).toEqual({
+      type: 'promote',
+      releaseName: 'r2',
+      sourceEnvironment: 'Development',
+      targetEnvironment: 'Staging',
+    });
+  });
+
+  it('deploys a release no environment promotes from, and any other move', () => {
+    expect(overridesActionFor(envs, 'staging', 'r3', true)).toEqual({
+      type: 'deploy',
+      releaseName: 'r3',
+      targetEnvironment: 'Staging',
+    });
+    expect(overridesActionFor(envs, 'staging', 'r2', false)).toEqual({
+      type: 'deploy',
+      releaseName: 'r2',
+      targetEnvironment: 'Staging',
+    });
+  });
+});
+
+describe('agentBindingChangeOf', () => {
+  it('reads the change the overrides page hands over', () => {
+    const change = { environment: 'development', observedBefore: 8 };
+    expect(agentBindingChangeOf({ agentBindingChange: change })).toEqual(
+      change,
+    );
+    expect(agentBindingChangeOf(null)).toBeUndefined();
+    expect(agentBindingChangeOf({ other: true })).toBeUndefined();
   });
 });

@@ -28,6 +28,7 @@ import InfoOutlinedIcon from '@material-ui/icons/InfoOutlined';
 import RefreshIcon from '@material-ui/icons/Refresh';
 import ReportProblemOutlinedIcon from '@material-ui/icons/ReportProblemOutlined';
 import ScheduleIcon from '@material-ui/icons/Schedule';
+import SettingsOutlinedIcon from '@material-ui/icons/SettingsOutlined';
 import ViewListOutlinedIcon from '@material-ui/icons/ViewListOutlined';
 import { EntityRefLink } from '@backstage/plugin-catalog-react';
 import { StatusBadge } from '@openchoreo/backstage-design-system';
@@ -142,8 +143,8 @@ interface AgentEnvironmentDetailPanelProps {
 /**
  * Right-hand pane of the agent deploy view: the release the selected
  * environment runs, its readiness and conditions, the endpoints it serves,
- * what it still waits on, and the Promote, Change release and Remove
- * deployment actions.
+ * what it still waits on, its overrides, and the Promote, Change release and
+ * Remove deployment actions.
  */
 export const AgentEnvironmentDetailPanel = ({
   env,
@@ -188,6 +189,7 @@ function AgentEnvironmentDetailContent({
     onUndeployRequest,
     onOpenReleases,
     onOpenRuntime,
+    onOpenOverrides,
     onOpenPlayground,
   } = context;
   const locked = autoDeployLock(context, env);
@@ -590,6 +592,37 @@ function AgentEnvironmentDetailContent({
                 ))}
               </Box>
             )}
+
+            <Box className={classes.section}>
+              <Box className={classes.sectionTitleRow}>
+                <Typography className={classes.sectionHeading}>
+                  Configuration
+                </Typography>
+                <Tooltip
+                  title={
+                    (!updatePerm.canUpdate && !updatePerm.loading
+                      ? updatePerm.deniedTooltip
+                      : '') ||
+                    'Customise environment-specific overrides for this release.'
+                  }
+                  placement="top"
+                >
+                  <span>
+                    <Button
+                      variant="outlined"
+                      color="primary"
+                      size="small"
+                      startIcon={<SettingsOutlinedIcon fontSize="small" />}
+                      disabled={!updatePerm.canUpdate || updatePerm.loading}
+                      onClick={() => onOpenOverrides(env)}
+                      style={{ textTransform: 'none' }}
+                    >
+                      Configure overrides
+                    </Button>
+                  </span>
+                </Tooltip>
+              </Box>
+            </Box>
 
             <Box className={classes.section}>
               <Box className={classes.sectionTitleRow}>

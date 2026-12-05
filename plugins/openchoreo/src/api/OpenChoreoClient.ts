@@ -61,6 +61,8 @@ import type {
   EndpointEnvironment,
   EndpointReleaseResponse,
   AgentDeployEnvironment,
+  AgentBindingOverrides,
+  AgentReleaseSchemaResponse,
   A2AAgentCard,
   A2AJsonRpcRequest,
   A2AJsonRpcResponse,
@@ -125,7 +127,9 @@ const API_ENDPOINTS = {
   AGENT_RELEASE: '/agent-release',
   AGENT_RELEASE_BINDINGS: '/agent-release-bindings',
   AGENT_ENVIRONMENT_INFO: '/agent-environment-info',
+  AGENT_RELEASE_SCHEMA: '/agent-release-schema',
   UPDATE_AGENT_RELEASE_BINDING: '/update-agent-release-binding',
+  PATCH_AGENT_RELEASE_BINDING: '/patch-agent-release-binding',
   DELETE_AGENT_RELEASE_BINDING: '/delete-agent-release-binding',
   AGENT_CARD: '/agent-card',
   AGENT_A2A: '/agent-a2a',
@@ -821,14 +825,54 @@ export class OpenChoreoClient implements OpenChoreoClientApi {
     );
   }
 
+  async fetchAgentReleaseSchema(
+    entity: Entity,
+    releaseName: string,
+  ): Promise<AgentReleaseSchemaResponse> {
+    const { agentName, namespaceName } = extractAgentEntityMetadata(entity);
+    return this.apiFetch<AgentReleaseSchemaResponse>(
+      API_ENDPOINTS.AGENT_RELEASE_SCHEMA,
+      { params: { namespaceName, agentName, releaseName } },
+    );
+  }
+
   async updateAgentReleaseBinding(
     entity: Entity,
     environment: string,
     releaseName: string,
+    options?: {
+      overrides?: AgentBindingOverrides;
+      expectedOverrides?: AgentBindingOverrides;
+    },
   ): Promise<unknown> {
     return this.apiFetch(API_ENDPOINTS.UPDATE_AGENT_RELEASE_BINDING, {
       method: 'PUT',
-      body: { ...extractAgentDeployTarget(entity), environment, releaseName },
+      body: {
+        ...extractAgentDeployTarget(entity),
+        environment,
+        releaseName,
+        ...(options?.overrides ?? {}),
+        ...(options?.overrides && options.expectedOverrides
+          ? { expectedOverrides: options.expectedOverrides }
+          : {}),
+      },
+    });
+  }
+
+  async patchAgentReleaseBindingOverrides(
+    entity: Entity,
+    environment: string,
+    overrides: AgentBindingOverrides,
+    expectedOverrides?: AgentBindingOverrides,
+  ): Promise<unknown> {
+    return this.apiFetch(API_ENDPOINTS.PATCH_AGENT_RELEASE_BINDING, {
+      method: 'PATCH',
+      body: {
+        ...extractAgentDeployTarget(entity),
+        environment,
+        ...overrides,
+        ...(expectedOverrides ? { expectedOverrides } : {}),
+      },
     });
   }
 

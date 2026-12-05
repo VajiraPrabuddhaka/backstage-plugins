@@ -3,10 +3,69 @@ import type {
   AgentReleaseBindingResource,
   AgentReleaseResource,
 } from '@openchoreo/backstage-plugin-common';
+import type { PendingAction } from '@openchoreo/backstage-plugin-react';
 import type { AgentDeployEnvironment } from '../../api/OpenChoreoClientApi';
-import { formatServiceURL } from '../EndpointEnvironments/endpointEnvironmentUtils';
+import {
+  envResourceName,
+  formatServiceURL,
+} from '../EndpointEnvironments/endpointEnvironmentUtils';
 
 export { envResourceName } from '../EndpointEnvironments/endpointEnvironmentUtils';
+
+/**
+ * A change the overrides page made to a binding, handed to the deploy view
+ * in the navigation state, so it shows the environment as rolling out until
+ * the controller sees the change, as after a move to another release.
+ */
+export interface AgentBindingChange {
+  /** The environment's K8s name. */
+  environment: string;
+  /** status.observedGeneration of the binding before the change; 0 for none. */
+  observedBefore: number;
+  /** Reported to the user, when set. */
+  message?: string;
+}
+
+/** The binding change a navigation state carries, if any. */
+export function agentBindingChangeOf(
+  state: unknown,
+): AgentBindingChange | undefined {
+  const change = (state as { agentBindingChange?: AgentBindingChange } | null)
+    ?.agentBindingChange;
+  return change?.environment ? change : undefined;
+}
+
+/**
+ * The deploy or promote that the overrides page runs once the required
+ * overrides of `environment` are set. A promote names the environment it
+ * comes from: one that runs the release and promotes to `environment`.
+ */
+export function overridesActionFor(
+  envs: AgentDeployEnvironment[],
+  environment: string,
+  releaseName: string,
+  promote: boolean,
+): PendingAction {
+  const target = envs.find(e => envResourceName(e) === environment);
+  const targetEnvironment = target?.name ?? environment;
+  const source = promote
+    ? envs.find(
+        e =>
+          e.releaseName === releaseName &&
+          (e.promotionTargets ?? []).some(
+            t => envResourceName(t) === environment,
+          ),
+      )
+    : undefined;
+  return source
+    ? {
+        type: 'promote',
+        releaseName,
+        sourceEnvironment: source.name,
+        targetEnvironment,
+      }
+    : { type: 'deploy', releaseName, targetEnvironment };
+}
 
 /**
  * Maps an environment's binding state to a StatusBadge variant, so the canvas

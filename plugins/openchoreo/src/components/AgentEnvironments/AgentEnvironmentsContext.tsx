@@ -57,6 +57,11 @@ export interface AgentEnvironmentsContextValue {
    * events and pod logs of its binding.
    */
   onOpenRuntime: (env: AgentDeployEnvironment) => void;
+  /**
+   * Opens the overrides of the agent in an environment: the AgentType's and
+   * each trait's environment configs, and the workload's env vars and files.
+   */
+  onOpenOverrides: (env: AgentDeployEnvironment) => void;
   /** Opens the Playground, to chat with the agent in an environment. */
   onOpenPlayground: (env: AgentDeployEnvironment) => void;
 }

@@ -1,5 +1,5 @@
 import { mockServices } from '@backstage/backend-test-utils';
-import { NotFoundError } from '@backstage/errors';
+import { ConflictError, NotFoundError } from '@backstage/errors';
 import { createOkResponse, createErrorResponse } from '@openchoreo/test-utils';
 import {
   EnvironmentInfoService,
@@ -223,6 +223,193 @@ describe('EnvironmentInfoService agent bindings', () => {
       expect(mockPUT.mock.calls[0][1].body.spec.releaseName).toBe(
         'billing-agent-8459f87745',
       );
+    });
+
+    it('creates the binding with the overrides it is deployed with', async () => {
+      routeGets({ [BINDINGS]: { items: [] } });
+      mockPOST.mockResolvedValue(createOkResponse({ created: true }));
+
+      await createService().updateAgentReleaseBinding(
+        {
+          ...target,
+          environment: 'staging',
+          releaseName: 'billing-agent-76bf665467',
+          overrides: {
+            agentTypeEnvironmentConfigs: { replicas: 3 },
+            traitEnvironmentConfigs: {},
+            workloadOverrides: { container: { env: [], files: [] } },
+          },
+          expectedOverrides: {},
+        },
+        'token',
+      );
+
+      // The empty overrides are left out.
+      expect(mockPOST.mock.calls[0][1].body.spec).toEqual({
+        owner: { projectName: 'support-desk', agentName: 'billing-agent' },
+        environment: 'staging',
+        releaseName: 'billing-agent-76bf665467',
+        state: 'Active',
+        agentTypeEnvironmentConfigs: { replicas: 3 },
+      });
+    });
+
+    it('promotes to an existing binding and replaces its overrides', async () => {
+      const existing = binding('billing-agent-staging', 'staging');
+      routeGets({ [BINDINGS]: { items: [existing] }, [BINDING]: existing });
+      mockPUT.mockResolvedValue(createOkResponse({ ok: true }));
+
+      await createService().updateAgentReleaseBinding(
+        {
+          ...target,
+          environment: 'staging',
+          releaseName: 'billing-agent-8459f87745',
+          overrides: { agentTypeEnvironmentConfigs: { replicas: 3 } },
+          expectedOverrides: {
+            agentTypeEnvironmentConfigs:
+              existing.spec.agentTypeEnvironmentConfigs,
+            workloadOverrides: existing.spec.workloadOverrides,
+          },
+        },
+        'token',
+      );
+
+      const { workloadOverrides: _cleared, ...spec } = existing.spec;
+      expect(mockPUT.mock.calls[0][1].body).toEqual({
+        ...existing,
+        spec: {
+          ...spec,
+          releaseName: 'billing-agent-8459f87745',
+          agentTypeEnvironmentConfigs: { replicas: 3 },
+        },
+      });
+    });
+  });
+
+  describe('patchAgentReleaseBindingOverrides', () => {
+    const loaded = {
+      agentTypeEnvironmentConfigs: { replicas: 2 },
+      workloadOverrides: {
+        container: { env: [{ key: 'LOG', value: 'debug' }] },
+      },
+    };
+
+    it('replaces the overrides, keeping the release and every other field', async () => {
+      // Someone promoted the environment since the overrides were loaded.
+      const existing = {
+        ...binding('billing-dev-by-gitops', 'development'),
+        spec: {
+          ...binding('billing-dev-by-gitops', 'development').spec,
+          releaseName: 'billing-agent-8459f87745',
+        },
+      };
+      routeGets({ [BINDINGS]: { items: [existing] }, [BINDING]: existing });
+      mockPUT.mockResolvedValue(createOkResponse({ ok: true }));
+
+      const result = await createService().patchAgentReleaseBindingOverrides(
+        {
+          ...target,
+          environment: 'development',
+          overrides: {
+            agentTypeEnvironmentConfigs: { replicas: 2 },
+            workloadOverrides: {
+              container: {
+                env: [
+                  { key: 'LOG', value: 'debug' },
+                  { key: 'MAX_OUTPUT_TOKENS', value: '8192' },
+                ],
+                files: [],
+              },
+            },
+          },
+          expectedOverrides: loaded,
+        },
+        'token',
+      );
+
+      expect(result).toEqual({ ok: true });
+      const [path, opts] = mockPUT.mock.calls[0];
+      expect(path).toBe(BINDING);
+      expect(opts.params.path.agentReleaseBindingName).toBe(
+        'billing-dev-by-gitops',
+      );
+      expect(opts.body).toEqual({
+        ...existing,
+        spec: {
+          ...existing.spec,
+          workloadOverrides: {
+            container: {
+              env: [
+                { key: 'LOG', value: 'debug' },
+                { key: 'MAX_OUTPUT_TOKENS', value: '8192' },
+              ],
+            },
+          },
+        },
+      });
+    });
+
+    it('clears every override, leaving none of the fields', async () => {
+      const existing = binding('billing-agent-development', 'development');
+      routeGets({ [BINDINGS]: { items: [existing] }, [BINDING]: existing });
+      mockPUT.mockResolvedValue(createOkResponse({ ok: true }));
+
+      await createService().patchAgentReleaseBindingOverrides(
+        {
+          ...target,
+          environment: 'development',
+          overrides: {
+            agentTypeEnvironmentConfigs: {},
+            traitEnvironmentConfigs: {},
+            workloadOverrides: {},
+          },
+          expectedOverrides: loaded,
+        },
+        'token',
+      );
+
+      const spec = mockPUT.mock.calls[0][1].body.spec;
+      expect(Object.keys(spec).sort()).toEqual([
+        'environment',
+        'owner',
+        'releaseName',
+        'state',
+      ]);
+    });
+
+    it('fails with a conflict when the overrides changed since they were loaded', async () => {
+      const existing = binding('billing-agent-development', 'development');
+      routeGets({ [BINDINGS]: { items: [existing] }, [BINDING]: existing });
+
+      await expect(
+        createService().patchAgentReleaseBindingOverrides(
+          {
+            ...target,
+            environment: 'development',
+            overrides: { agentTypeEnvironmentConfigs: { replicas: 5 } },
+            expectedOverrides: { agentTypeEnvironmentConfigs: { replicas: 1 } },
+          },
+          'token',
+        ),
+      ).rejects.toBeInstanceOf(ConflictError);
+      expect(mockPUT).not.toHaveBeenCalled();
+    });
+
+    it('fails with NotFoundError when the agent does not run there', async () => {
+      routeGets({ [BINDINGS]: { items: [] } });
+
+      await expect(
+        createService().patchAgentReleaseBindingOverrides(
+          {
+            ...target,
+            environment: 'staging',
+            overrides: { agentTypeEnvironmentConfigs: { replicas: 2 } },
+          },
+          'token',
+        ),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      expect(mockPUT).not.toHaveBeenCalled();
+      expect(mockPOST).not.toHaveBeenCalled();
     });
   });
 

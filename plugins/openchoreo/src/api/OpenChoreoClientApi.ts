@@ -312,6 +312,38 @@ export interface AgentDeployEnvironment {
 }
 
 /**
+ * The overrides an AgentReleaseBinding sets in its environment: values for
+ * the AgentType's environmentConfigs, for those of each trait instance, and
+ * the env vars and files that override the release's workload.
+ */
+export type AgentBindingOverrides = Pick<
+  NonNullable<AgentReleaseBindingResource['spec']>,
+  | 'agentTypeEnvironmentConfigs'
+  | 'traitEnvironmentConfigs'
+  | 'workloadOverrides'
+>;
+
+/**
+ * The schemas of an agent's per-environment overrides, built from the specs
+ * one of its releases froze. Shaped like the Component schema response:
+ * `agentTypeEnvironmentConfigs`, and one schema per trait instance under
+ * `traitEnvironmentConfigs`, each left out when there is nothing to set.
+ */
+export interface AgentReleaseSchemaResponse {
+  success: boolean;
+  data?: {
+    type?: string;
+    properties?: {
+      agentTypeEnvironmentConfigs?: Record<string, unknown>;
+      traitEnvironmentConfigs?: {
+        type?: string;
+        properties?: Record<string, Record<string, unknown>>;
+      };
+    };
+  };
+}
+
+/**
  * The A2A agent card an agent serves, as JSON: its name, skills,
  * capabilities and interfaces. A2A 1.0 and 0.3 cards differ in shape.
  */
@@ -979,15 +1011,41 @@ export interface OpenChoreoClientApi {
   fetchAgentEnvironmentInfo(entity: Entity): Promise<AgentDeployEnvironment[]>;
 
   /**
+   * Fetch the schemas of an Agent entity's per-environment overrides, built
+   * from the AgentType and trait specs that one of its releases froze.
+   */
+  fetchAgentReleaseSchema(
+    entity: Entity,
+    releaseName: string,
+  ): Promise<AgentReleaseSchemaResponse>;
+
+  /**
    * Run an AgentRelease in an environment: deploy it there for the first
    * time, promote it from the previous environment, or roll the environment
    * back to it. Moves the binding in the environment to the release, or
-   * creates one.
+   * creates one. With `overrides`, the binding gets them too, checked
+   * against `expectedOverrides` as in patchAgentReleaseBindingOverrides.
    */
   updateAgentReleaseBinding(
     entity: Entity,
     environment: string,
     releaseName: string,
+    options?: {
+      overrides?: AgentBindingOverrides;
+      expectedOverrides?: AgentBindingOverrides;
+    },
+  ): Promise<unknown>;
+
+  /**
+   * Save the overrides of an Agent entity's binding in an environment,
+   * keeping the release it runs. With `expectedOverrides`, the overrides as
+   * they were loaded, the save fails with 409 when they changed since.
+   */
+  patchAgentReleaseBindingOverrides(
+    entity: Entity,
+    environment: string,
+    overrides: AgentBindingOverrides,
+    expectedOverrides?: AgentBindingOverrides,
   ): Promise<unknown>;
 
   /** Undeploy an Agent from an environment by deleting its binding there. */

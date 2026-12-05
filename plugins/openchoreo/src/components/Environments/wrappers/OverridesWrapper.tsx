@@ -5,6 +5,7 @@ import { Box, Typography, Button } from '@material-ui/core';
 import { deserializePendingAction } from '@openchoreo/backstage-plugin-react';
 import { useEnvironmentsContext } from '../EnvironmentsContext';
 import { useEnvironmentRouting } from '../hooks/useEnvironmentRouting';
+import { useComponentOverridesAdapter } from '../hooks/useComponentOverridesAdapter';
 import { EnvironmentOverridesPage } from '../EnvironmentOverridesPage';
 import type { Environment } from '../hooks/useEnvironmentData';
 
@@ -73,6 +74,12 @@ export const OverridesWrapper = () => {
     return env;
   }, [envName, environments, pendingAction]);
 
+  // K8s resource name of the environment, which ABAC checks match against
+  const adapter = useComponentOverridesAdapter(
+    entity,
+    environment?.resourceName || environment?.name,
+  );
+
   const handleBack = () => {
     navigateToList();
   };
@@ -113,7 +120,7 @@ export const OverridesWrapper = () => {
   return (
     <EnvironmentOverridesPage
       environment={environment}
-      entity={entity}
+      adapter={adapter}
       onBack={handleBack}
       onSaved={handleSaved}
       pendingAction={pendingAction}

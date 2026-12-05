@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { JSONSchema7 } from 'json-schema';
 import { EmptyState } from '@backstage/core-components';
 import { PageLoader } from '@openchoreo/backstage-design-system';
 import { Box } from '@material-ui/core';
 import { useApi } from '@backstage/core-plugin-api';
 import { useEntity } from '@backstage/plugin-catalog-react';
 import { stringifyEntityRef } from '@backstage/catalog-model';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
+  buildOverridesPath,
   buildReleaseDetailsPath,
   ForbiddenState,
   MINI_ENV_NODE_HEIGHT,
@@ -22,6 +24,7 @@ import { isForbiddenError, getErrorMessage } from '../../utils/errorUtils';
 import { useNotification } from '../../hooks';
 import { NotificationBanner } from '../Environments/components';
 import { NoEnvironmentsEmptyState } from '../Environments/components/NoEnvironmentsEmptyState';
+import { getMissingRequiredFields } from '../Environments/overridesUtils';
 import { PipelineDeployCanvas } from '../PipelineDeployCanvas';
 import { useResourceDeployFlowCanvasStyles } from '../ResourceEnvironments/styles';
 import { useAgent } from '../AgentOverview';
@@ -39,8 +42,10 @@ import { AgentReleasesDialog } from './AgentReleasesDialog';
 import { AgentSetupCard, AgentSetupDetailPane } from './AgentSetup';
 import { agentEnvironmentsQueryKey, agentReleasesQueryKey } from './queryKeys';
 import {
+  agentBindingChangeOf,
   computeAgentReleaseDrift,
   envResourceName,
+  overridesActionFor,
   releaseDeployments,
   releaseMove,
   resolveDefaultAgentSelection,
@@ -102,7 +107,11 @@ export const AgentEnvironmentsList = () => {
   const { entity } = useEntity();
   const client = useApi(openChoreoClientApiRef);
   const notification = useNotification();
+  const { showSuccess } = notification;
   const ref = stringifyEntityRef(entity);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const pagePath = useEntityPagePath(entity);
 
   // A binding read right after it moved to another release still carries
   // the status of the release before, as the API does not return
@@ -135,6 +144,27 @@ export const AgentEnvironmentsList = () => {
     { staleTime: 10_000 },
   );
   const { data: agent } = useAgent(entity);
+
+  // A save on the overrides page changes the binding as a move does, so the
+  // environment shows as rolling out until the controller sees the change.
+  // The change comes in the navigation state, which is cleared once read,
+  // so a reload of the page does not report it again.
+  useEffect(() => {
+    const change = agentBindingChangeOf(location.state);
+    if (!change) return;
+    setSettling(s => ({
+      ...s,
+      [change.environment]: {
+        observedBefore: change.observedBefore,
+        since: Date.now(),
+      },
+    }));
+    if (change.message) showSuccess(change.message);
+    navigate(`${location.pathname}${location.search}`, {
+      replace: true,
+      state: null,
+    });
+  }, [location, navigate, showSuccess]);
 
   useEffect(() => {
     const data = envQuery.data ?? [];
@@ -269,7 +299,38 @@ export const AgentEnvironmentsList = () => {
     [envs],
   );
 
-  /** Runs a release in an environment. Resolves true when it succeeded. */
+  /**
+   * The required fields of the release's AgentType environment configs that
+   * the binding in an environment leaves without a value. A check that fails
+   * does not hold a deploy back.
+   */
+  const missingRequiredOverrides = useCallback(
+    async (environment: string, releaseName: string): Promise<string[]> => {
+      try {
+        const schema = await client.fetchAgentReleaseSchema(
+          entity,
+          releaseName,
+        );
+        return getMissingRequiredFields(
+          schema.data?.properties?.agentTypeEnvironmentConfigs as
+            | JSONSchema7
+            | undefined,
+          envs.find(e => envResourceName(e) === environment)?.binding?.spec
+            ?.agentTypeEnvironmentConfigs,
+        );
+      } catch {
+        return [];
+      }
+    },
+    [client, entity, envs],
+  );
+
+  /**
+   * Runs a release in an environment. Resolves true when it succeeded. As
+   * on the Component Deploy tab, when the binding there would leave required
+   * overrides unset, it opens the overrides page instead, which runs the
+   * release once they are set.
+   */
   const handleDeploy = useCallback(
     async (
       environment: string,
@@ -277,6 +338,25 @@ export const AgentEnvironmentsList = () => {
       verb: AgentDeployVerb,
     ): Promise<boolean> => {
       setPendingAction({ env: environment, kind: 'deploy' });
+      const missing = await missingRequiredOverrides(environment, releaseName);
+      if (cancelledRef.current) return false;
+      if (missing.length > 0) {
+        setPendingAction(null);
+        navigate(
+          buildOverridesPath(
+            `${pagePath}/environments`,
+            environment,
+            overridesActionFor(
+              envs,
+              environment,
+              releaseName,
+              verb === 'promote',
+            ),
+          ),
+        );
+        return false;
+      }
+
       const observedBefore =
         envs.find(e => envResourceName(e) === environment)?.binding?.status
           ?.observedGeneration ?? 0;
@@ -305,7 +385,15 @@ export const AgentEnvironmentsList = () => {
         if (!cancelledRef.current) setPendingAction(null);
       }
     },
-    [moveBinding, notification, envLabel, envs],
+    [
+      moveBinding,
+      notification,
+      envLabel,
+      envs,
+      missingRequiredOverrides,
+      navigate,
+      pagePath,
+    ],
   );
 
   const handleUndeployRequest = useCallback(
@@ -376,8 +464,6 @@ export const AgentEnvironmentsList = () => {
     setReleasesDialog({ open: true, options: options ?? {} });
   }, []);
 
-  const navigate = useNavigate();
-  const pagePath = useEntityPagePath(entity);
   const handleOpenRuntime = useCallback(
     (env: AgentDeployEnvironment) => {
       navigate(
@@ -385,6 +471,14 @@ export const AgentEnvironmentsList = () => {
           `${pagePath}/environments`,
           envResourceName(env),
         ),
+      );
+    },
+    [navigate, pagePath],
+  );
+  const handleOpenOverrides = useCallback(
+    (env: AgentDeployEnvironment) => {
+      navigate(
+        buildOverridesPath(`${pagePath}/environments`, envResourceName(env)),
       );
     },
     [navigate, pagePath],
@@ -414,6 +508,7 @@ export const AgentEnvironmentsList = () => {
       onUndeployRequest: handleUndeployRequest,
       onOpenReleases: handleOpenReleases,
       onOpenRuntime: handleOpenRuntime,
+      onOpenOverrides: handleOpenOverrides,
       onOpenPlayground: handleOpenPlayground,
     }),
     [
@@ -428,6 +523,7 @@ export const AgentEnvironmentsList = () => {
       handleUndeployRequest,
       handleOpenReleases,
       handleOpenRuntime,
+      handleOpenOverrides,
       handleOpenPlayground,
     ],
   );
