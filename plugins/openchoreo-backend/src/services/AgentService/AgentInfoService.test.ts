@@ -55,6 +55,82 @@ describe('AgentInfoService', () => {
     );
   });
 
+  describe('fetchAgentWorkload', () => {
+    const a2a = { a2a: { port: 8001, protocol: 'A2A', type: 'A2A' } };
+
+    it('returns the inline workload of the Agent when it has one', async () => {
+      const workload = { container: { image: 'triage:1' }, endpoints: a2a };
+      mockGET.mockResolvedValueOnce(
+        createOkResponse({
+          metadata: { name: 'support-triage' },
+          spec: { workload },
+        }),
+      );
+
+      await expect(
+        createService().fetchAgentWorkload(ref, 'token'),
+      ).resolves.toEqual(workload);
+      expect(mockGET).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns the Workload that the build of the agent writes', async () => {
+      mockGET
+        .mockResolvedValueOnce(
+          createOkResponse({ metadata: { name: 'support-triage' }, spec: {} }),
+        )
+        .mockResolvedValueOnce(
+          createOkResponse({
+            items: [
+              {
+                metadata: { name: 'other-workload' },
+                spec: { owner: { projectName: 'p', agentName: 'other' } },
+              },
+              {
+                metadata: { name: 'support-triage-workload' },
+                spec: {
+                  owner: {
+                    projectName: 'support-desk',
+                    agentName: 'support-triage',
+                  },
+                  endpoints: a2a,
+                },
+              },
+            ],
+            pagination: {},
+          }),
+        );
+
+      const workload = await createService().fetchAgentWorkload(ref, 'token');
+
+      expect(workload.endpoints).toEqual(a2a);
+      expect(mockGET).toHaveBeenLastCalledWith(
+        '/api/v1/namespaces/{namespaceName}/workloads',
+        {
+          params: {
+            path: { namespaceName: 'default' },
+            query: {
+              labelSelector: 'openchoreo.dev/agent=support-triage',
+              limit: 100,
+              cursor: undefined,
+            },
+          },
+        },
+      );
+    });
+
+    it('is a not-found error before the first build of the agent', async () => {
+      mockGET
+        .mockResolvedValueOnce(
+          createOkResponse({ metadata: { name: 'support-triage' }, spec: {} }),
+        )
+        .mockResolvedValueOnce(createOkResponse({ items: [], pagination: {} }));
+
+      await expect(
+        createService().fetchAgentWorkload(ref, 'token'),
+      ).rejects.toMatchObject({ name: 'NotFoundError' });
+    });
+  });
+
   it('turns auto deploy off, sending the rest of the Agent back as it is', async () => {
     const agent = {
       metadata: {

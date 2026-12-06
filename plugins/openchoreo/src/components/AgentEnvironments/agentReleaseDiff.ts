@@ -237,11 +237,12 @@ function keyedModels(agent?: ReleaseAgent): Keyed<Model>[] {
         : 'Resource',
       value: { resource } as Model,
     })),
+    // A model endpoint names a component, or an agent in its place.
     ...(agent?.models?.endpoints ?? []).map(endpoint => ({
-      key: `endpoint:${endpoint.project ?? ''}/${endpoint.component}/${
-        endpoint.releaseLine ?? ''
-      }/${endpoint.name}`,
-      name: endpoint.component ?? '',
+      key: `endpoint:${endpoint.project ?? ''}/${
+        endpoint.agent ? `agent:${endpoint.agent}` : endpoint.component ?? ''
+      }/${endpoint.releaseLine ?? ''}/${endpoint.name}`,
+      name: endpoint.agent || endpoint.component || '',
       detail: `endpoint ${endpoint.name}`,
       value: { endpoint } as Model,
     })),

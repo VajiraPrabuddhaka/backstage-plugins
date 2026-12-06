@@ -133,4 +133,39 @@ describe('useWorkloadChanges', () => {
       expect(result.current.dependencies).toEqual([]);
     });
   });
+
+  describe('dependencies.endpoints', () => {
+    it('names a dependency on an agent as an agent', () => {
+      const agentDep = {
+        project: 'support-desk',
+        agent: 'support-triage',
+        name: 'a2a',
+        visibility: 'project',
+        envBindings: { address: 'TRIAGE_AGENT_URL' },
+      };
+      const initial = buildWorkload({
+        container: { image: 'nginx:1' },
+        dependencies: { endpoints: [agentDep] },
+      });
+      const current = buildWorkload({
+        container: { image: 'nginx:1' },
+        dependencies: {
+          endpoints: [
+            { ...agentDep, envBindings: { address: 'TRIAGE_URL' } },
+            { agent: 'billing-agent', name: 'a2a', visibility: 'project' },
+          ],
+        },
+      });
+
+      const { result } = renderHook(() => useWorkloadChanges(initial, current));
+
+      expect(result.current.dependencies.map(c => [c.path, c.type])).toEqual([
+        [
+          'support-desk/support-triage (agent)/a2a.envBindings.address',
+          'modified',
+        ],
+        ['billing-agent (agent)/a2a', 'new'],
+      ]);
+    });
+  });
 });

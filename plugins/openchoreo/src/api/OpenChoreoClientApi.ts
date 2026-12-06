@@ -4,6 +4,7 @@ import type {
   AgentReleaseBindingResource,
   AgentReleaseResource,
   AgentResource,
+  AgentWorkload,
   WorkloadResource,
   ComponentRelease,
   ReleaseBindingCondition,
@@ -976,6 +977,14 @@ export interface OpenChoreoClientApi {
 
   /** Fetch the Agent CR of an Agent entity, with its live spec and status. */
   fetchAgent(entity: Entity): Promise<AgentResource>;
+
+  /**
+   * Fetch the workload an Agent entity runs: the Agent's inline workload, or
+   * the Workload that its build writes. Its endpoints are the ones that a
+   * dependency on the agent can name. A 404 means the agent has no workload
+   * yet.
+   */
+  fetchAgentWorkload(entity: Entity): Promise<AgentWorkload>;
 
   /**
    * Turn auto deploy of an Agent entity on or off. With it on, the Agent

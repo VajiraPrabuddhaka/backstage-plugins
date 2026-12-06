@@ -10,6 +10,8 @@ import type {
   AgentReleaseBindingResource,
   AgentReleaseResource,
   AgentResource,
+  AgentWorkload,
+  WorkloadResource,
 } from '@openchoreo/backstage-plugin-common';
 import {
   buildAgentReleaseSchema,
@@ -63,6 +65,9 @@ function assertA2AResponse<T>(
   assertApiResponse(result, context);
 }
 
+/** The label that the API puts on the Workload an agent's build writes. */
+const AGENT_LABEL = 'openchoreo.dev/agent';
+
 /** Newest first, by creation time; the API lists by name. */
 function newestFirst<T extends { metadata?: { creationTimestamp?: string } }>(
   items: T[],
@@ -113,6 +118,48 @@ export class AgentInfoService {
     );
     assertApiResponse(result, 'fetch agent');
     return result.data;
+  }
+
+  /**
+   * Returns the workload the agent runs: its inline spec.workload when it has
+   * one, and otherwise the spec of the Workload that its build writes. The
+   * workload editor of a component reads the endpoints that a dependency on
+   * the agent can name from it. An agent that has neither yet, as before its
+   * first build, is a not-found error.
+   */
+  async fetchAgentWorkload(
+    ref: AgentRef,
+    token?: string,
+  ): Promise<AgentWorkload> {
+    const agent = await this.fetchAgent(ref, token);
+    if (agent.spec?.workload) return agent.spec.workload;
+
+    const client = this.client(token);
+    const workloads = await fetchAllPages<WorkloadResource>(cursor =>
+      client
+        .GET('/api/v1/namespaces/{namespaceName}/workloads', {
+          params: {
+            path: { namespaceName: ref.namespaceName },
+            query: {
+              labelSelector: `${AGENT_LABEL}=${ref.agentName}`,
+              limit: 100,
+              cursor,
+            },
+          },
+        })
+        .then(res => {
+          assertApiResponse(res, 'fetch the workload of the agent');
+          return res.data;
+        }),
+    );
+    // The label is a filter only: the owner says whose workload it is.
+    const workload = workloads.find(
+      w => w.spec?.owner?.agentName === ref.agentName,
+    );
+    if (!workload?.spec) {
+      throw new NotFoundError(`Agent ${ref.agentName} has no workload yet`);
+    }
+    return workload.spec;
   }
 
   /**

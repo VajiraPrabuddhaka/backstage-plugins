@@ -400,6 +400,14 @@ export type ComponentRelease =
 /** Agent resource type from the OpenAPI spec */
 export type AgentResource = OpenChoreoComponents['schemas']['Agent'];
 /**
+ * The workload an Agent runs: its inline spec.workload, or the spec of the
+ * Workload that its build writes. Its endpoints are the ones that a
+ * dependency on the agent can name.
+ */
+export type AgentWorkload = Partial<
+  OpenChoreoComponents['schemas']['WorkloadTemplateSpec']
+>;
+/**
  * AgentRelease resource type from the OpenAPI spec: the immutable snapshot of
  * an Agent (frozen system prompt text, models, tools, workspace and workload)
  */

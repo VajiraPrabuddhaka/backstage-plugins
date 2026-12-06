@@ -529,6 +529,18 @@ describe('OpenChoreoClient — agents', () => {
     ]);
   });
 
+  it('reads the workload of the agent by namespace and agent name', async () => {
+    const workload = { endpoints: { a2a: { port: 8001, type: 'A2A' } } };
+    fetchMock.mockResolvedValueOnce(makeJsonResponse(workload));
+
+    await expect(
+      client.fetchAgentWorkload(agentEntity as any),
+    ).resolves.toEqual(workload);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      `${BASE_URL}/agent-workload?namespaceName=default&agentName=support-triage`,
+    );
+  });
+
   it('reads the releases of the agent and one release by name', async () => {
     fetchMock
       .mockResolvedValueOnce(makeJsonResponse({ items: [] }))

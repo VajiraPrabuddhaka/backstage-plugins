@@ -1011,6 +1011,126 @@ describe('CellDiagramInfoService', () => {
         ]);
       });
 
+      it('draws an edge from a component to an agent that its workload depends on', async () => {
+        wireProject({
+          components: [
+            k8sComponent('desk-console', 'deployment/web-app'),
+            k8sComponent('gitea', 'deployment/service'),
+          ],
+          workloads: [
+            k8sWorkload('desk-console', {
+              dependencies: {
+                endpoints: [
+                  {
+                    component: 'gitea',
+                    name: 'http',
+                    visibility: 'project',
+                    envBindings: { address: 'GITEA_URL' },
+                  },
+                  {
+                    agent: 'support-triage',
+                    name: 'a2a',
+                    visibility: 'project',
+                    envBindings: { address: 'TRIAGE_AGENT_URL' },
+                  },
+                ],
+              },
+            }),
+            agentWorkload('support-triage'),
+          ],
+          agents: [k8sAgent('support-triage')],
+        });
+
+        const result = await fetchProject();
+
+        const deskConsole = result!.components.find(
+          c => c.id === 'desk-console',
+        )!;
+        expect(deskConsole.connections).toEqual([
+          expect.objectContaining({
+            id: 'test-ns:my-project:gitea:http',
+            label: 'gitea/http',
+            onPlatform: true,
+            tooltip: 'Dependency on gitea in my-project',
+          }),
+          expect.objectContaining({
+            // The id of the agent's node, which is its name.
+            id: 'test-ns:my-project:support-triage:a2a',
+            label: 'support-triage/a2a',
+            type: 'http',
+            onPlatform: true,
+            tooltip: 'Dependency on agent support-triage in my-project',
+          }),
+        ]);
+        expect(result!.components.map(c => c.id)).toContain('support-triage');
+      });
+
+      it('draws an edge from an agent to another agent that its workload depends on', async () => {
+        wireProject({
+          agents: [
+            k8sAgent('support-triage', {
+              workload: {
+                container: { image: 'triage:1' },
+                dependencies: {
+                  endpoints: [
+                    {
+                      agent: 'billing-agent',
+                      name: 'a2a',
+                      visibility: 'project',
+                      envBindings: {},
+                    },
+                  ],
+                },
+              },
+            }),
+            k8sAgent('billing-agent'),
+          ],
+        });
+
+        const result = await fetchProject();
+
+        const triage = result!.components.find(c => c.id === 'support-triage')!;
+        expect(triage.connections).toEqual([
+          expect.objectContaining({
+            id: 'test-ns:my-project:billing-agent:a2a',
+            label: 'billing-agent/a2a',
+            onPlatform: true,
+          }),
+        ]);
+      });
+
+      it('marks a dependency on an agent of another project as off the platform', async () => {
+        wireProject({
+          components: [k8sComponent('desk-console', 'deployment/web-app')],
+          workloads: [
+            k8sWorkload('desk-console', {
+              dependencies: {
+                endpoints: [
+                  {
+                    project: 'billing',
+                    agent: 'billing-agent',
+                    name: 'a2a',
+                    visibility: 'namespace',
+                    envBindings: {},
+                  },
+                ],
+              },
+            }),
+          ],
+        });
+
+        const result = await fetchProject();
+
+        expect(result!.components[0].connections).toEqual([
+          expect.objectContaining({
+            id: 'test-ns:billing:billing-agent:a2a',
+            label: 'billing-agent/a2a',
+            onPlatform: false,
+            tooltip: 'Dependency on agent billing-agent in billing',
+          }),
+        ]);
+      });
+
       it('exposes an agent on the gateways that the visibility of its Endpoints names', async () => {
         wireProject({
           workloads: [agentWorkload('billing-agent'), agentWorkload('helper')],
@@ -1294,6 +1414,46 @@ describe('CellDiagramInfoService', () => {
       expect(projA!.components.map(c => c.id)).toEqual(['support-triage']);
       expect(projA!.connections).toEqual([
         expect.objectContaining({
+          target: { projectId: 'proj-b', boundary: 'wb' },
+        }),
+      ]);
+    });
+
+    it('derives a cross-cell OrgConnection from a dependency on an agent in another project', async () => {
+      wireNamespace({
+        projects: ['proj-a', 'proj-b'],
+        componentsByProject: {
+          'proj-a': [k8sComponent('desk-console', 'deployment/web-app')],
+        },
+        workloadsByProject: {
+          'proj-a': [
+            k8sWorkload('desk-console', {
+              dependencies: {
+                endpoints: [
+                  {
+                    project: 'proj-b',
+                    agent: 'billing-agent',
+                    name: 'a2a',
+                    visibility: 'namespace',
+                    envBindings: {},
+                  },
+                ],
+              },
+            }),
+          ],
+        },
+      });
+
+      const org = await createService().fetchNamespaceInfo(
+        { namespaceName: 'test-ns' },
+        'token',
+      );
+
+      const projA = org!.projects.find(p => p.id === 'proj-a');
+      expect(projA!.connections).toEqual([
+        expect.objectContaining({
+          id: 'proj-a->proj-b',
+          source: { boundary: 'eb' },
           target: { projectId: 'proj-b', boundary: 'wb' },
         }),
       ]);

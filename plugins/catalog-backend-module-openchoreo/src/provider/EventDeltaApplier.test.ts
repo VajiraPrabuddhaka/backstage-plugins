@@ -579,6 +579,70 @@ describe('EventDeltaApplier.handleEvent', () => {
     expect(component.spec.consumesApis).not.toContain('p-producer-metrics');
   });
 
+  it('relates a component to an agent that its workload depends on', async () => {
+    // An agent provides no API entities, so the dependency on it is a
+    // dependsOn relation, and no workload is looked up for it.
+    const consumerWorkload = {
+      metadata: { name: 'desk-console-workload', namespace: 'test-ns' },
+      spec: {
+        owner: { componentName: 'desk-console', projectName: 'p' },
+        dependencies: {
+          endpoints: [
+            { agent: 'support-triage', name: 'a2a', visibility: 'project' },
+            { agent: 'support-triage', name: 'admin', visibility: 'project' },
+          ],
+          resources: [{ ref: 'tickets-db' }],
+        },
+      },
+    };
+    const consumerComponent = {
+      metadata: {
+        name: 'desk-console',
+        namespace: 'test-ns',
+        annotations: { 'backstage.io/owner': 'group:default/owner' },
+      },
+      spec: { owner: { projectName: 'p' } },
+    };
+    const listedComponents: unknown[] = [];
+    mockGET.mockImplementation((path: string, options?: any) => {
+      if (
+        path === '/api/v1/namespaces/{namespaceName}/workloads/{workloadName}'
+      ) {
+        return Promise.resolve(okData(consumerWorkload));
+      }
+      if (
+        path === '/api/v1/namespaces/{namespaceName}/components/{componentName}'
+      ) {
+        return Promise.resolve(okData(consumerComponent));
+      }
+      if (path === '/api/v1/namespaces/{namespaceName}/workloads') {
+        listedComponents.push(options?.params?.query?.component);
+        return Promise.resolve(okData({ items: [consumerWorkload] }));
+      }
+      return Promise.resolve(notFound());
+    });
+
+    const applier = newApplier(connection);
+    await applier.handleEvent(
+      'Workload',
+      'desk-console-workload',
+      'test-ns',
+      'created',
+    );
+
+    const added = applyMutation.mock.calls[0][0].added.map(
+      (a: any) => a.entity,
+    );
+    const component = added.find((e: any) => e.kind === 'Component');
+    expect(component.spec.dependsOn).toEqual([
+      'resource:test-ns/tickets-db',
+      'agent:test-ns/support-triage',
+    ]);
+    expect(component.spec.consumesApis).toBeUndefined();
+    // The event carries the consumer's workload, and the agent needs none.
+    expect(listedComponents).toEqual([]);
+  });
+
   it('falls back to the openchoreo.dev/component label when spec.owner.componentName is missing', async () => {
     mockGET.mockImplementation((path: string) => {
       if (path.endsWith('/workloads/{workloadName}')) {

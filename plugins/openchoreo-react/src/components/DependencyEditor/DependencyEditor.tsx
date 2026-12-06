@@ -11,9 +11,20 @@ import {
   Chip,
 } from '@material-ui/core';
 import { makeStyles, Theme } from '@material-ui/core/styles';
+import { EntityRefLink } from '@backstage/plugin-catalog-react';
 import { EditRowActions } from '@openchoreo/backstage-design-system';
 import type { Dependency } from '@openchoreo/backstage-plugin-common';
 import { ReleaseLineSelect, type ReleaseLineOption } from './ReleaseLineSelect';
+
+/**
+ * Whether a dependency targets an agent rather than a component. A new row
+ * for an agent has an empty agent until one is picked.
+ */
+export function isAgentDependency(
+  dependency: Pick<Dependency, 'agent'> | undefined | null,
+): boolean {
+  return dependency?.agent !== undefined;
+}
 
 const useStyles = makeStyles((theme: Theme) => ({
   container: {
@@ -68,6 +79,11 @@ export interface ComponentOption {
   projectName: string;
 }
 
+export interface AgentOption {
+  name: string;
+  projectName: string;
+}
+
 export interface EndpointOption {
   name: string;
 }
@@ -99,12 +115,18 @@ export interface DependencyEditorProps {
   projects: ProjectOption[];
   /** Available components (filtered by selected project) */
   components: ComponentOption[];
-  /** Available endpoints (filtered by selected component) */
+  /** Available agents (filtered by selected project), for a dependency on an agent */
+  agents?: AgentOption[];
+  /** Available endpoints (filtered by selected component or agent) */
   endpoints: EndpointOption[];
   /** Callback when project changes */
   onProjectChange: (projectName: string) => void;
   /** Callback when component changes */
   onComponentChange: (componentName: string) => void;
+  /** Callback when agent changes */
+  onAgentChange?: (agentName: string) => void;
+  /** Catalog namespace of the targets, to link an agent to its page */
+  entityNamespace?: string;
   /** Callback when endpoint changes */
   onEndpointChange: (endpoint: string) => void;
   /** Release lines of the target component; undefined when it has none */
@@ -139,9 +161,12 @@ export const DependencyEditor: FC<DependencyEditorProps> = ({
   applyDisabled = false,
   projects,
   components,
+  agents = [],
   endpoints,
   onProjectChange,
   onComponentChange,
+  onAgentChange,
+  entityNamespace,
   onEndpointChange,
   releaseLines,
   onReleaseLineChange,
@@ -152,14 +177,35 @@ export const DependencyEditor: FC<DependencyEditorProps> = ({
 }) => {
   const classes = useStyles();
   const labelId = (field: string) => `dependency-${index}-${field}-label`;
+  const isAgent = isAgentDependency(dependency);
+  const target = isAgent ? dependency.agent : dependency.component;
 
   const formatDependencySummary = () => {
     const parts = [];
     if (dependency.project) parts.push(dependency.project);
-    if (dependency.component) parts.push(dependency.component);
+    if (target) parts.push(target);
     if (dependency.name) parts.push(dependency.name);
     if (dependency.visibility) parts.push(`[${dependency.visibility}]`);
     return parts.join(' → ') || '(not configured)';
+  };
+
+  const renderTargetName = () => {
+    if (!target) return isAgent ? '(no agent)' : '(no component)';
+    // An agent links to its page, as the catalog keys agents by namespace.
+    if (isAgent && entityNamespace) {
+      return (
+        <EntityRefLink
+          entityRef={{
+            kind: 'agent',
+            namespace: entityNamespace,
+            name: target,
+          }}
+        >
+          {target}
+        </EntityRefLink>
+      );
+    }
+    return target;
   };
 
   // Read-only display
@@ -172,10 +218,10 @@ export const DependencyEditor: FC<DependencyEditorProps> = ({
       >
         <Box flex={1} className={classes.readOnlyContent}>
           <Typography className={classes.readOnlyName}>
-            {dependency.component || '(no component)'}
+            {renderTargetName()}
           </Typography>
           <Chip
-            label="Component"
+            label={isAgent ? 'Agent' : 'Component'}
             size="small"
             variant="outlined"
             className={classes.typeChip}
@@ -229,24 +275,44 @@ export const DependencyEditor: FC<DependencyEditorProps> = ({
           </FormControl>
         </Grid>
         <Grid item xs={6}>
-          <FormControl fullWidth variant="outlined" size="small">
-            <InputLabel id={labelId('component')}>Component</InputLabel>
-            <Select
-              labelId={labelId('component')}
-              value={dependency.component || ''}
-              onChange={e => onComponentChange(e.target.value as string)}
-              label="Component"
-              disabled={disabled || !dependency.project}
-            >
-              {components.map(component => (
-                <MenuItem key={component.name} value={component.name}>
-                  {component.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+          {isAgent ? (
+            <FormControl fullWidth variant="outlined" size="small">
+              <InputLabel id={labelId('agent')}>Agent</InputLabel>
+              <Select
+                labelId={labelId('agent')}
+                value={dependency.agent || ''}
+                onChange={e => onAgentChange?.(e.target.value as string)}
+                label="Agent"
+                disabled={disabled || !dependency.project}
+              >
+                {agents.map(agent => (
+                  <MenuItem key={agent.name} value={agent.name}>
+                    {agent.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          ) : (
+            <FormControl fullWidth variant="outlined" size="small">
+              <InputLabel id={labelId('component')}>Component</InputLabel>
+              <Select
+                labelId={labelId('component')}
+                value={dependency.component || ''}
+                onChange={e => onComponentChange(e.target.value as string)}
+                label="Component"
+                disabled={disabled || !dependency.project}
+              >
+                {components.map(component => (
+                  <MenuItem key={component.name} value={component.name}>
+                    {component.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          )}
         </Grid>
-        {releaseLines && (
+        {/* An agent has only its main line. */}
+        {!isAgent && releaseLines && (
           <Grid item xs={6}>
             <ReleaseLineSelect
               labelId={labelId('release-line')}
@@ -265,7 +331,7 @@ export const DependencyEditor: FC<DependencyEditorProps> = ({
               value={dependency.name || ''}
               onChange={e => onEndpointChange(e.target.value as string)}
               label="Endpoint"
-              disabled={disabled || !dependency.component}
+              disabled={disabled || !target}
             >
               {endpoints.map(endpoint => (
                 <MenuItem key={endpoint.name} value={endpoint.name}>

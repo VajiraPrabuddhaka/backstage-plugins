@@ -15,8 +15,7 @@ An agent is exposed on the gateways that the visibility of the Endpoints
 routing to it names, as its workload endpoints carry no visibility that its
 type renders. Its menu opens the Overview, Deploy and Connect tabs of the Agent
 page. Agents get no runtime observations yet, as the metrics query has no scope
-for an agent, and a component that calls an agent has no edge to it, as a
-Workload cannot declare a dependency on an agent.
+for an agent.
 
 The cell diagram package adds the `agent` component type with its icon, and a
 `componentTypes` field on a menu item that limits it to the nodes of those

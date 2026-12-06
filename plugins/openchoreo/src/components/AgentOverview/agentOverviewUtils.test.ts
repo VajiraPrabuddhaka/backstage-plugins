@@ -101,6 +101,39 @@ describe('buildAgentWiring', () => {
     expect(wiring.mcp[0].url).toBeUndefined();
   });
 
+  it('links a model endpoint that names an agent to the agent', () => {
+    const wiring = buildAgentWiring(
+      releaseFixture({
+        models: {
+          endpoints: [
+            {
+              agent: 'billing-agent',
+              name: 'a2a',
+              visibility: 'project',
+              envBindings: { address: 'BILLING_AGENT_URL' },
+            },
+          ],
+        },
+      }),
+      bindingFixture(),
+    );
+
+    expect(wiring.models).toEqual([
+      expect.objectContaining({
+        name: 'billing-agent',
+        entityRef: {
+          kind: 'agent',
+          namespace: 'default',
+          name: 'billing-agent',
+        },
+        detail: 'a2a',
+        envVars: ['BILLING_AGENT_URL'],
+        state: 'resolved',
+        url: 'http://billing-agent.dp-dev.svc.cluster.local:8002',
+      }),
+    ]);
+  });
+
   it('does not match a connection to another release line or project', () => {
     const wiring = buildAgentWiring(
       releaseFixture({

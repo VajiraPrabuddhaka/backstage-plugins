@@ -1692,6 +1692,17 @@ export async function createRouter({
     );
   });
 
+  // The workload an Agent runs, from which the workload editor of a component
+  // lists the endpoints that a dependency on the agent can name.
+  router.get('/agent-workload', async (req, res) => {
+    res.json(
+      await agentInfoService.fetchAgentWorkload(
+        requireAgentQuery(req.query),
+        getUserTokenFromRequest(req),
+      ),
+    );
+  });
+
   router.get('/agent-releases', async (req, res) => {
     res.json({
       items: await agentInfoService.fetchAgentReleases(

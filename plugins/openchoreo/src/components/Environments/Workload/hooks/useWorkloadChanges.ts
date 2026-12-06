@@ -25,7 +25,8 @@ export interface WorkloadChanges {
 
 type Dep = {
   project?: string;
-  component: string;
+  component?: string;
+  agent?: string;
   name: string;
   visibility: string;
   envBindings: Record<string, string | undefined>;
@@ -38,12 +39,14 @@ type ResourceDep = {
 };
 
 /**
- * Build a human-readable label for an endpoint dependency.
+ * Build a human-readable label for an endpoint dependency. An agent target
+ * reads as one, such as `support-desk/support-triage (agent)/a2a`.
  */
 function dependencyLabel(dep: Dep): string {
   const parts: string[] = [];
   if (dep.project) parts.push(dep.project);
-  if (dep.component) parts.push(dep.component);
+  if (dep.agent) parts.push(`${dep.agent} (agent)`);
+  else if (dep.component) parts.push(dep.component);
   const target = parts.join('/') || 'unknown';
   return dep.name ? `${target}/${dep.name}` : target;
 }

@@ -51,10 +51,11 @@ type Endpoint = OpenChoreoComponents['schemas']['Endpoint'];
 type OpenChoreoApiClient = ReturnType<typeof createOpenChoreoApiClient>;
 
 // The endpoint of a component or an agent that a node calls: a dependency of
-// its workload, or an MCP or A2A tool of an agent.
+// its workload, or an MCP or A2A tool of an agent. Exactly one of component
+// and agent is set.
 type EndpointTarget = Pick<
   EndpointDependency,
-  'project' | 'component' | 'releaseLine' | 'name'
+  'project' | 'component' | 'agent' | 'releaseLine' | 'name'
 >;
 
 // What a node needs of a workload: the inline one of an Agent has no owner.
@@ -640,9 +641,11 @@ export class CellDiagramInfoService implements CellDiagramService {
 
   /**
    * Derives org-level (cell-to-cell) connections from each project's
-   * cross-project component dependencies. buildEndpointConnections marks such
-   * dependencies with `onPlatform === false` and encodes the target project in
-   * the connection id (`namespace:project:component:endpoint`). We add one
+   * cross-project dependencies on components and agents.
+   * buildEndpointConnections marks such dependencies with `onPlatform ===
+   * false` and encodes the target project in the connection id
+   * (`namespace:project:component:endpoint`, with the agent's name in place
+   * of the component's for an agent). We add one
    * OrgConnection per distinct source→target project pair, routed East (egress)
    * → West (ingress), which the cell-diagram lib renders as a link between the
    * two cells.
@@ -1212,7 +1215,7 @@ export class CellDiagramInfoService implements CellDiagramService {
         ? [
             {
               project: tool.agent.project,
-              component: tool.agent.name,
+              agent: tool.agent.name,
               name: tool.agent.endpoint,
             },
           ]
@@ -1296,6 +1299,18 @@ export class CellDiagramInfoService implements CellDiagramService {
 
       // Check if dependent component is within the same project
       const isInternal = dependentProjectName === projectName;
+
+      // An agent has only its main line, so its node id is its name. One in
+      // another project is off the platform, as a component there is.
+      if (dependency.agent) {
+        return {
+          id: `${namespaceName}:${dependentProjectName}:${dependency.agent}:${dependency.name}`,
+          label: `${dependency.agent}/${dependency.name}`,
+          type: ConnectionType.HTTP,
+          onPlatform: isInternal,
+          tooltip: `Dependency on agent ${dependency.agent} in ${dependentProjectName}`,
+        };
+      }
       const dependentComponent = isInternal
         ? this.findDependencyTarget(dependency, completeComponents)
         : undefined;

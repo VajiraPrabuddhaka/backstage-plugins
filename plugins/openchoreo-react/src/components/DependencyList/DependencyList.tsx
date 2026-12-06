@@ -11,8 +11,10 @@ import {
 } from '@openchoreo/backstage-plugin-common';
 import {
   DependencyEditor,
+  isAgentDependency,
   type ProjectOption,
   type ComponentOption,
+  type AgentOption,
   type EndpointOption,
   type ReleaseLineOption,
 } from '../DependencyEditor';
@@ -52,6 +54,15 @@ export interface DependencyListProps {
   getProjects: (index: number) => ProjectOption[];
   /** Callback to get components for a dependency */
   getComponents: (index: number) => ComponentOption[];
+  /**
+   * Callback to get the agents of a dependency's project. Without it the list
+   * offers no dependencies on agents.
+   */
+  getAgents?: (index: number) => AgentOption[];
+  /** Whether there is an agent to depend on; Add Agent Dependency needs one */
+  hasAgents?: boolean;
+  /** Catalog namespace of the targets, to link an agent to its page */
+  entityNamespace?: string;
   /** Callback to get endpoints for a dependency */
   getEndpoints: (index: number) => EndpointOption[];
   /** Release lines of a dependency's target; undefined when it has none */
@@ -60,6 +71,8 @@ export interface DependencyListProps {
   onProjectChange: (index: number, projectName: string) => void;
   /** Callback when component changes */
   onComponentChange: (index: number, componentName: string) => void;
+  /** Callback when agent changes */
+  onAgentChange?: (index: number, agentName: string) => void;
   /** Callback when endpoint changes */
   onEndpointChange: (index: number, endpoint: string) => void;
   /** Callback to get available visibility options for a dependency */
@@ -83,9 +96,10 @@ export interface DependencyListProps {
 
 /**
  * Dependency list with inline editing for endpoint and resource deps.
- * Each row uses the collapsed-summary / expanded-form pattern: only one
- * row across either type can be in edit mode at a time, and the two
- * `+ Add` buttons disable while any row is editing.
+ * An endpoint dependency targets a component or, when `getAgents` is given,
+ * an agent. Each row uses the collapsed-summary / expanded-form pattern: only
+ * one row across either type can be in edit mode at a time, and the `+ Add`
+ * buttons disable while any row is editing.
  */
 export const DependencyList: FC<DependencyListProps> = ({
   dependencies,
@@ -96,10 +110,14 @@ export const DependencyList: FC<DependencyListProps> = ({
   onAddDependency,
   getProjects,
   getComponents,
+  getAgents,
+  hasAgents = true,
+  entityNamespace,
   getEndpoints,
   getReleaseLines,
   onProjectChange,
   onComponentChange,
+  onAgentChange,
   onEndpointChange,
   getAvailableVisibilities,
   projectResources = [],
@@ -124,6 +142,18 @@ export const DependencyList: FC<DependencyListProps> = ({
   const handleAddDependency = () => {
     const newIndex = onAddDependency();
     editBuffer.startNew(newIndex);
+  };
+
+  // A row for an agent targets an agent from the start; its form picks the
+  // agent where a component's picks the component.
+  const handleAddAgentDependency = () => {
+    const newIndex = onAddDependency();
+    editBuffer.startNew(newIndex, {
+      agent: '',
+      name: '',
+      visibility: 'project',
+      envBindings: {},
+    });
   };
 
   const handleRemoveDependency = (index: number) => {
@@ -181,6 +211,18 @@ export const DependencyList: FC<DependencyListProps> = ({
         >
           Add Component Dependency
         </Button>
+        {getAgents && (
+          <Button
+            startIcon={<AddIcon />}
+            onClick={handleAddAgentDependency}
+            variant="outlined"
+            size="small"
+            disabled={disabled || anyRowEditing || !hasAgents}
+            color="primary"
+          >
+            Add Agent Dependency
+          </Button>
+        )}
         <Button
           startIcon={<AddIcon />}
           onClick={handleAddResourceDependency}
@@ -199,6 +241,7 @@ export const DependencyList: FC<DependencyListProps> = ({
           isCurrentlyEditing && editBuffer.editBuffer
             ? editBuffer.editBuffer
             : dependency;
+        const isAgent = isAgentDependency(effectiveDependency);
 
         return (
           <Box key={index} className={classes.rowWrapper}>
@@ -215,11 +258,13 @@ export const DependencyList: FC<DependencyListProps> = ({
               applyDisabled={isCurrentlyEditing && !editBuffer.isBufferValid}
               projects={getProjects(index)}
               components={getComponents(index)}
+              agents={isAgent ? getAgents?.(index) : undefined}
+              entityNamespace={entityNamespace}
               endpoints={getEndpoints(index)}
               onProjectChange={projectName => {
                 if (isCurrentlyEditing) {
                   editBuffer.updateBuffer('project', projectName);
-                  editBuffer.updateBuffer('component', '');
+                  editBuffer.updateBuffer(isAgent ? 'agent' : 'component', '');
                   editBuffer.updateBuffer('releaseLine', undefined);
                   editBuffer.updateBuffer('name', '');
                   editBuffer.updateBuffer('visibility', '');
@@ -234,6 +279,14 @@ export const DependencyList: FC<DependencyListProps> = ({
                   editBuffer.updateBuffer('visibility', '');
                 }
                 onComponentChange(index, componentName);
+              }}
+              onAgentChange={agentName => {
+                if (isCurrentlyEditing) {
+                  editBuffer.updateBuffer('agent', agentName);
+                  editBuffer.updateBuffer('name', '');
+                  editBuffer.updateBuffer('visibility', '');
+                }
+                onAgentChange?.(index, agentName);
               }}
               onEndpointChange={endpoint => {
                 if (isCurrentlyEditing) {

@@ -240,13 +240,16 @@ export function buildAgentWiring(
     const key: ConnectionKey = {
       project: model.project || agentProject,
       component: model.component,
+      agent: model.agent,
       releaseLine: model.releaseLine,
       endpoint: model.name,
     };
+    // A model endpoint names a component, or an agent in its place.
+    const name = model.agent || model.component || '';
     models.push({
       key: `model-endpoint:${i}`,
-      name: model.component ?? '',
-      entityRef: { kind: 'component', namespace, name: model.component ?? '' },
+      name,
+      entityRef: { kind: model.agent ? 'agent' : 'component', namespace, name },
       detail: model.name,
       envVars: Object.values(model.envBindings ?? {}),
       ...connectionState(status, key),

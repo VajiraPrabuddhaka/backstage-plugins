@@ -8,6 +8,7 @@ import {
   type AgentReleaseBindingResource,
   type AgentReleaseResource,
   type AgentResource,
+  type AgentWorkload,
   type WorkloadResource,
   type ReleaseBindingCondition,
   type ReleaseLineSummary,
@@ -123,6 +124,7 @@ const API_ENDPOINTS = {
   DELETE_ENDPOINT_RELEASE_BINDING: '/delete-endpoint-release-binding',
   ENDPOINT_RELEASE: '/endpoint-release',
   AGENT: '/agent',
+  AGENT_WORKLOAD: '/agent-workload',
   AGENT_RELEASES: '/agent-releases',
   AGENT_RELEASE: '/agent-release',
   AGENT_RELEASE_BINDINGS: '/agent-release-bindings',
@@ -770,6 +772,13 @@ export class OpenChoreoClient implements OpenChoreoClientApi {
   async fetchAgent(entity: Entity): Promise<AgentResource> {
     const { agentName, namespaceName } = extractAgentEntityMetadata(entity);
     return this.apiFetch<AgentResource>(API_ENDPOINTS.AGENT, {
+      params: { namespaceName, agentName },
+    });
+  }
+
+  async fetchAgentWorkload(entity: Entity): Promise<AgentWorkload> {
+    const { agentName, namespaceName } = extractAgentEntityMetadata(entity);
+    return this.apiFetch<AgentWorkload>(API_ENDPOINTS.AGENT_WORKLOAD, {
       params: { namespaceName, agentName },
     });
   }

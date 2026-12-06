@@ -52,15 +52,20 @@ export interface UseDependencyEditBufferResult {
  */
 function isDependencyEmpty(dependency: Dependency | undefined | null): boolean {
   if (!dependency) return true;
-  return !dependency.component && !dependency.name;
+  return !dependency.component && !dependency.agent && !dependency.name;
 }
 
 /**
- * Check if a dependency is valid (all required fields filled)
+ * Check if a dependency is valid (all required fields filled). Its target is
+ * a component or an agent.
  */
 function isDependencyValid(dependency: Dependency | undefined | null): boolean {
   if (!dependency) return false;
-  return !!(dependency.component && dependency.name && dependency.visibility);
+  return !!(
+    (dependency.component || dependency.agent) &&
+    dependency.name &&
+    dependency.visibility
+  );
 }
 
 /**

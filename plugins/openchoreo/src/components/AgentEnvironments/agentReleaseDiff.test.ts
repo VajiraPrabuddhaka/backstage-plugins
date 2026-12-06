@@ -185,6 +185,29 @@ describe('diffAgentReleases', () => {
     ]);
   });
 
+  it('names a model endpoint by the component or the agent it targets', () => {
+    const modelEndpoint = (target: { component?: string; agent?: string }) => ({
+      ...target,
+      name: 'http',
+      visibility: 'project' as const,
+      envBindings: {},
+    });
+    const base = release('a', {
+      models: { endpoints: [modelEndpoint({ component: 'llm-proxy' })] },
+    });
+    const target = release('b', {
+      models: { endpoints: [modelEndpoint({ agent: 'llm-proxy' })] },
+    });
+
+    // A component and an agent of one name are different targets.
+    expect(
+      diffAgentReleases(base, target).models.map(e => [e.name, e.kind]),
+    ).toEqual([
+      ['llm-proxy', 'added'],
+      ['llm-proxy', 'removed'],
+    ]);
+  });
+
   it('compares workspace volumes by name, with their parameters', () => {
     const skill = (image: string) => ({
       name: 'triage-rubric',

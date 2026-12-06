@@ -96,9 +96,11 @@ export {
 } from './components/EndpointList';
 export {
   DependencyEditor,
+  isAgentDependency,
   type DependencyEditorProps,
   type ProjectOption,
   type ComponentOption,
+  type AgentOption,
   type EndpointOption,
   type ReleaseLineOption,
 } from './components/DependencyEditor';

@@ -19,11 +19,13 @@ export interface WorkloadEndpoint {
 /**
  * A dependency connection declared on a Workload's
  * spec.dependencies.endpoints[]. Identifies a target endpoint on another
- * component (optionally in a different project).
+ * component or on an agent (optionally in a different project). Exactly one
+ * of component and agent is set.
  */
 export interface WorkloadDependency {
   project?: string;
-  component: string;
+  component?: string;
+  agent?: string;
   name: string;
   visibility: string;
 }

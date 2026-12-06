@@ -329,4 +329,60 @@ describe('useDependencyEditBuffer', () => {
 
     expect(result.current.editBuffer).not.toHaveProperty('releaseLine');
   });
+
+  it('commits a dependency on an agent, which has no component', () => {
+    const onDependencyReplace = jest.fn();
+    const { result } = renderHook(() =>
+      useDependencyEditBuffer(
+        makeOptions({ onDependencyReplace, defaultProject: 'support-desk' }),
+      ),
+    );
+
+    act(() => {
+      result.current.startNew(0, {
+        agent: '',
+        name: '',
+        visibility: 'project',
+        envBindings: {},
+      });
+    });
+    expect(result.current.isBufferValid).toBe(false);
+
+    act(() => {
+      result.current.updateBuffer('agent', 'support-triage');
+      result.current.updateBuffer('name', 'a2a');
+    });
+    expect(result.current.isBufferValid).toBe(true);
+
+    act(() => {
+      result.current.applyEdit();
+    });
+    expect(onDependencyReplace).toHaveBeenCalledWith(0, {
+      project: 'support-desk',
+      agent: 'support-triage',
+      name: 'a2a',
+      visibility: 'project',
+      envBindings: {},
+    });
+  });
+
+  it('removes a new row for an agent that was left empty', () => {
+    const onRemoveDependency = jest.fn();
+    const { result } = renderHook(() =>
+      useDependencyEditBuffer(makeOptions({ onRemoveDependency })),
+    );
+
+    act(() => {
+      result.current.startNew(2, {
+        agent: '',
+        name: '',
+        visibility: 'project',
+      });
+    });
+    act(() => {
+      result.current.applyEdit();
+    });
+
+    expect(onRemoveDependency).toHaveBeenCalledWith(2);
+  });
 });

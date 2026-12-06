@@ -884,6 +884,7 @@ export class OpenChoreoEntityProvider implements EntityProvider {
             const dependsOn = buildComponentDependsOnRefs(
               resourceDependencies,
               nsName,
+              dependencies,
             );
 
             const releaseLineEntities = await this.fetchReleaseLineEntities(

@@ -10,9 +10,11 @@ import {
 } from '@openchoreo/backstage-plugin-common';
 import {
   DependencyList,
+  isAgentDependency,
   useDependencyEditBuffer,
   type ProjectOption,
   type ComponentOption,
+  type AgentOption,
   type EndpointOption,
   type ReleaseLineOption,
 } from '@openchoreo/backstage-plugin-react';
@@ -40,8 +42,19 @@ interface DependencyContentProps {
   disabled: boolean;
 }
 
-/** Cached endpoint data for a component, keyed by endpoint name */
+/** Cached endpoint data for a component or an agent, keyed by endpoint name */
 type EndpointMap = { [endpointName: string]: WorkloadEndpoint };
+
+/** A backend of a catalog Endpoint entity, as the catalog translates it */
+interface EndpointEntityBackend {
+  kind?: string;
+  agent?: string;
+  endpoint?: string;
+}
+
+/** The project of a catalog entity, from its OpenChoreo annotation */
+const projectOf = (entity: Entity) =>
+  entity.metadata.annotations?.[CHOREO_ANNOTATIONS.PROJECT];
 
 export const DependencyContent: FC<DependencyContentProps> = ({
   dependencies,
@@ -67,6 +80,9 @@ export const DependencyContent: FC<DependencyContentProps> = ({
 
   const [allComponents, setAllComponents] = useState<Entity[]>([]);
   const [allReleaseLines, setAllReleaseLines] = useState<Entity[]>([]);
+  // Agents a dependency can target, and the Endpoints that expose them.
+  const [allAgents, setAllAgents] = useState<Entity[]>([]);
+  const [allEndpoints, setAllEndpoints] = useState<Entity[]>([]);
   const [endpointCache, setEndpointCache] = useState<{
     [key: string]: EndpointMap;
   }>({});
@@ -95,6 +111,18 @@ export const DependencyContent: FC<DependencyContentProps> = ({
     [allComponents, currentProject],
   );
 
+  const findTargetAgent = useCallback(
+    (dependency: Dependency | undefined): Entity | undefined => {
+      const projectName = dependency?.project || currentProject;
+      if (!dependency?.agent) return undefined;
+      return allAgents.find(
+        a =>
+          a.metadata.name === dependency.agent && projectOf(a) === projectName,
+      );
+    },
+    [allAgents, currentProject],
+  );
+
   const editBuffer = useDependencyEditBuffer({
     dependencies,
     onDependencyReplace,
@@ -113,6 +141,12 @@ export const DependencyContent: FC<DependencyContentProps> = ({
       const entities = await catalogApi.getEntities();
       setAllReleaseLines(
         entities.items?.filter(entity => entity.kind === 'ReleaseLine') || [],
+      );
+      setAllAgents(
+        entities.items?.filter(entity => entity.kind === 'Agent') || [],
+      );
+      setAllEndpoints(
+        entities.items?.filter(entity => entity.kind === 'Endpoint') || [],
       );
       setAllComponents(
         entities.items?.filter(
@@ -165,18 +199,17 @@ export const DependencyContent: FC<DependencyContentProps> = ({
     });
   }, [projectResources, outputsByRef, client]);
 
-  // Get unique projects from all components
+  // Get unique projects from all components and agents
   const projectList: ProjectOption[] = useMemo(() => {
     const projects = new Set<string>();
-    allComponents.forEach(component => {
-      const projectName =
-        component.metadata.annotations?.[CHOREO_ANNOTATIONS.PROJECT];
+    [...allComponents, ...allAgents].forEach(entity => {
+      const projectName = projectOf(entity);
       if (projectName) {
         projects.add(projectName);
       }
     });
     return Array.from(projects).map(name => ({ name }));
-  }, [allComponents]);
+  }, [allComponents, allAgents]);
 
   // Get components filtered by project
   const getComponentsForProject = useCallback(
@@ -198,10 +231,17 @@ export const DependencyContent: FC<DependencyContentProps> = ({
 
   // Endpoint cache key for a dependency's target. Each line of the target has
   // its own Workload, so its endpoints are keyed by the line, the main line's by none.
+  // An agent has only its main line, and its key is marked apart from a component's.
   const endpointCacheKey = useCallback(
     (dependency: Dependency | undefined): string | undefined => {
       const projectName = dependency?.project || currentProject;
-      if (!dependency || !projectName || !dependency.component) {
+      if (!dependency || !projectName) return undefined;
+      if (isAgentDependency(dependency)) {
+        return dependency.agent
+          ? `agent:${projectName}/${dependency.agent}`
+          : undefined;
+      }
+      if (!dependency.component) {
         return undefined;
       }
       const key = `${projectName}/${dependency.component}`;
@@ -220,22 +260,36 @@ export const DependencyContent: FC<DependencyContentProps> = ({
         return endpointCache[cacheKey];
       }
 
-      const component = findTargetComponent(dependency);
-      if (!component) return {};
-
       try {
-        const workload: WorkloadResource = await client.fetchWorkloadInfo(
-          component,
-          toStoredReleaseLine(dependency.releaseLine),
-        );
-        const endpoints: EndpointMap = workload?.spec?.endpoints || {};
+        let endpoints: EndpointMap;
+        if (isAgentDependency(dependency)) {
+          // An agent's endpoints come from the workload it runs.
+          const agent = findTargetAgent(dependency);
+          if (!agent) return {};
+          const workload = await client.fetchAgentWorkload(agent);
+          endpoints = (workload?.endpoints || {}) as EndpointMap;
+        } else {
+          const component = findTargetComponent(dependency);
+          if (!component) return {};
+          const workload: WorkloadResource = await client.fetchWorkloadInfo(
+            component,
+            toStoredReleaseLine(dependency.releaseLine),
+          );
+          endpoints = workload?.spec?.endpoints || {};
+        }
         setEndpointCache(prev => ({ ...prev, [cacheKey]: endpoints }));
         return endpoints;
       } catch {
         return {};
       }
     },
-    [endpointCacheKey, endpointCache, findTargetComponent, client],
+    [
+      endpointCacheKey,
+      endpointCache,
+      findTargetComponent,
+      findTargetAgent,
+      client,
+    ],
   );
 
   /** Get the effective dependency for a given index (buffer if editing, else stored) */
@@ -288,7 +342,20 @@ export const DependencyContent: FC<DependencyContentProps> = ({
     [getEffectiveDependency, getComponentsForProject, currentProject],
   );
 
-  // Get endpoints for a dependency based on its selected component
+  // Get the agents of a dependency's project, as for its components
+  const getAgents = useCallback(
+    (index: number): AgentOption[] => {
+      const dependency = getEffectiveDependency(index);
+      const projectName = dependency?.project || currentProject;
+      if (!projectName) return [];
+      return allAgents
+        .filter(agent => projectOf(agent) === projectName)
+        .map(agent => ({ name: agent.metadata.name, projectName }));
+    },
+    [getEffectiveDependency, allAgents, currentProject],
+  );
+
+  // Get endpoints for a dependency based on its selected component or agent
   const getEndpoints = useCallback(
     (index: number): EndpointOption[] => {
       const cacheKey = endpointCacheKey(getEffectiveDependency(index));
@@ -331,11 +398,65 @@ export const DependencyContent: FC<DependencyContentProps> = ({
     [findTargetComponent, getEffectiveDependency, allReleaseLines],
   );
 
+  /**
+   * Visibility options for a dependency on an agent. Its workload endpoints
+   * carry no visibility, so the Endpoints that route to the endpoint say how
+   * far it is exposed. 'project': the agent is in the consumer's project.
+   * 'namespace': an Endpoint exposes it at namespace visibility, which lets a
+   * caller of another project in.
+   */
+  const getAgentVisibilities = useCallback(
+    (dependency: Dependency): ('project' | 'namespace')[] => {
+      const effectiveProject = dependency.project || currentProject;
+      const target = findTargetAgent(dependency);
+      const cacheKey = endpointCacheKey(dependency);
+      if (!target || !cacheKey || !endpointCache[cacheKey]?.[dependency.name]) {
+        return [];
+      }
+      const targetNamespace =
+        target.metadata.annotations?.[CHOREO_ANNOTATIONS.NAMESPACE] || '';
+      if (targetNamespace !== currentNamespace) return [];
+
+      const available: ('project' | 'namespace')[] = [];
+      if (effectiveProject === currentProject) available.push('project');
+      const exposedToNamespace = allEndpoints.some(
+        endpoint =>
+          endpoint.metadata.annotations?.[CHOREO_ANNOTATIONS.NAMESPACE] ===
+            targetNamespace &&
+          projectOf(endpoint) === effectiveProject &&
+          ((endpoint.spec?.visibility ?? []) as string[]).includes(
+            'namespace',
+          ) &&
+          ((endpoint.spec?.backends ?? []) as EndpointEntityBackend[]).some(
+            backend =>
+              backend.kind === 'Agent' &&
+              backend.agent === dependency.agent &&
+              backend.endpoint === dependency.name,
+          ),
+      );
+      if (exposedToNamespace) available.push('namespace');
+      return available;
+    },
+    [
+      currentProject,
+      currentNamespace,
+      findTargetAgent,
+      endpointCacheKey,
+      endpointCache,
+      allEndpoints,
+    ],
+  );
+
   // Get available visibility options based on target endpoint and relationship
   const getAvailableVisibilities = useCallback(
     (index: number): ('project' | 'namespace')[] => {
       const dependency = getEffectiveDependency(index);
       const effectiveProject = dependency?.project || currentProject;
+      if (dependency && isAgentDependency(dependency)) {
+        return dependency.agent && dependency.name
+          ? getAgentVisibilities(dependency)
+          : [];
+      }
       if (!effectiveProject || !dependency?.component || !dependency?.name) {
         return [];
       }
@@ -387,6 +508,7 @@ export const DependencyContent: FC<DependencyContentProps> = ({
     },
     [
       getEffectiveDependency,
+      getAgentVisibilities,
       endpointCacheKey,
       endpointCache,
       allComponents,
@@ -426,6 +548,9 @@ export const DependencyContent: FC<DependencyContentProps> = ({
       onAddDependency={onAddDependency}
       getProjects={getProjects}
       getComponents={getComponents}
+      getAgents={getAgents}
+      hasAgents={allAgents.length > 0}
+      entityNamespace={selectedEntity.metadata.namespace}
       getEndpoints={getEndpoints}
       getReleaseLines={getReleaseLines}
       onProjectChange={handleProjectChange}

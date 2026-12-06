@@ -118,6 +118,23 @@ describe('filterDependenciesWithSchema', () => {
     expect(result).toEqual([]);
     expect(lookup).not.toHaveBeenCalled();
   });
+
+  it('drops a dependency on an agent without looking it up', async () => {
+    const lookup = jest.fn().mockReturnValue(true);
+
+    const result = await filterDependenciesWithSchema(
+      [
+        { agent: 'support-triage', name: 'a2a', visibility: 'project' },
+        dep({ component: 'gitea', name: 'http' }),
+      ],
+      'support-desk',
+      lookup,
+    );
+
+    expect(result.map(d => d.component)).toEqual(['gitea']);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(lookup).toHaveBeenCalledWith('support-desk', 'gitea', 'http');
+  });
 });
 
 describe('extractWorkloadResourceDependencies', () => {
@@ -185,5 +202,25 @@ describe('buildComponentDependsOnRefs', () => {
 
   it('returns an empty array when no deps are given', () => {
     expect(buildComponentDependsOnRefs([], 'finance')).toEqual([]);
+  });
+
+  it('adds one agent:<ns>/<name> ref per agent among the endpoint deps', () => {
+    expect(
+      buildComponentDependsOnRefs([{ ref: 'tickets-db' }], 'default', [
+        dep({ component: 'gitea', name: 'http' }),
+        { agent: 'support-triage', name: 'a2a', visibility: 'project' },
+        {
+          project: 'billing',
+          agent: 'billing-agent',
+          name: 'a2a',
+          visibility: 'namespace',
+        },
+        { agent: 'support-triage', name: 'admin', visibility: 'project' },
+      ]),
+    ).toEqual([
+      'resource:default/tickets-db',
+      'agent:default/support-triage',
+      'agent:default/billing-agent',
+    ]);
   });
 });

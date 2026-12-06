@@ -1002,7 +1002,7 @@ export class EventDeltaApplier {
       providesApis,
       consumesApis,
       workloadName,
-      buildComponentDependsOnRefs(resourceDependencies, ns),
+      buildComponentDependsOnRefs(resourceDependencies, ns, dependencies),
       releaseLineEntities.length > 0,
     );
 

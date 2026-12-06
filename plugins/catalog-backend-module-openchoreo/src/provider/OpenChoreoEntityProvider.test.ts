@@ -201,6 +201,14 @@ const k8sWorkload = {
       },
     },
     dependencies: {
+      endpoints: [
+        {
+          agent: 'triage-agent',
+          name: 'a2a',
+          visibility: 'project',
+          envBindings: { address: 'TRIAGE_AGENT_URL' },
+        },
+      ],
       resources: [{ ref: 'analytics-db' }, { ref: 'shared-cache' }],
     },
   },
@@ -659,6 +667,20 @@ describe('OpenChoreoEntityProvider', () => {
           'resource:test-ns/shared-cache',
         ]),
       );
+    });
+
+    it('relates a Component to an agent that its workload depends on', async () => {
+      const entities = await runProvider();
+      const apiService = findEntities(entities, 'Component').find(
+        c => c.metadata.name === 'api-service',
+      );
+      expect((apiService!.spec as any).dependsOn).toEqual([
+        'resource:test-ns/analytics-db',
+        'resource:test-ns/shared-cache',
+        'agent:test-ns/triage-agent',
+      ]);
+      // An agent provides no API entities, so it is no consumed API.
+      expect((apiService!.spec as any).consumesApis).toBeUndefined();
     });
 
     it('creates Resource entity linked to its project via spec.system', async () => {

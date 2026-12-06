@@ -161,15 +161,27 @@ export function extractWorkloadResourceDependencies(
 
 /**
  * Builds Backstage entity refs of the form `resource:<namespace>/<name>` for
- * each Resource dependency declared on a Workload. Used to populate
+ * each Resource dependency declared on a Workload, and `agent:<namespace>/<name>`
+ * for each agent among its endpoint dependencies. Used to populate
  * `Component.spec.dependsOn` so Backstage's built-in processor emits the
- * `dependsOn` relation from Component to Resource automatically.
+ * `dependsOn` relation from Component to Resource and to Agent, and the
+ * inverse `dependencyOf`, automatically. A dependency on a component's
+ * endpoint is a `consumesApis` ref instead, when the endpoint has a schema.
+ * Agents are unique within a namespace, so the ref needs no project.
  */
 export function buildComponentDependsOnRefs(
   resourceDeps: WorkloadResourceDependency[],
   namespaceName: string,
+  endpointDeps: WorkloadDependency[] = [],
 ): string[] {
-  return resourceDeps.map(d => `resource:${namespaceName}/${d.ref}`);
+  const agentRefs = endpointDeps.flatMap(d =>
+    d.agent ? [`agent:${namespaceName}/${d.agent}`] : [],
+  );
+  return [
+    ...resourceDeps.map(d => `resource:${namespaceName}/${d.ref}`),
+    // Two dependencies on endpoints of one agent are one relation.
+    ...new Set(agentRefs),
+  ];
 }
 
 // ────────────────────────────────────────────────────────────────────────
@@ -204,6 +216,10 @@ export type EndpointSchemaLookup = (
  *
  * Cross-component dependency schema changes don't fan out on the event
  * path; the periodic full sync remains the safety net for that case.
+ *
+ * A dependency on an agent is always dropped without a lookup, as an agent
+ * provides no API entities. `buildComponentDependsOnRefs` relates the
+ * component to the agent instead.
  */
 export async function filterDependenciesWithSchema(
   dependencies: WorkloadDependency[],
@@ -212,6 +228,7 @@ export async function filterDependenciesWithSchema(
 ): Promise<WorkloadDependency[]> {
   const filtered: WorkloadDependency[] = [];
   for (const dep of dependencies) {
+    if (!dep.component) continue;
     const project = dep.project ?? defaultProject;
     const result = await hasSchema(project, dep.component, dep.name);
     if (result) {

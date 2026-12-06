@@ -1,8 +1,9 @@
-export { DependencyEditor } from './DependencyEditor';
+export { DependencyEditor, isAgentDependency } from './DependencyEditor';
 export type {
   DependencyEditorProps,
   ProjectOption,
   ComponentOption,
+  AgentOption,
   EndpointOption,
 } from './DependencyEditor';
 export { ReleaseLineSelect } from './ReleaseLineSelect';

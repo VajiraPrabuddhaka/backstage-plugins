@@ -102,6 +102,7 @@ function createMockServices() {
     },
     agentInfoService: {
       fetchAgent: jest.fn(),
+      fetchAgentWorkload: jest.fn(),
       setAutoDeploy: jest.fn(),
       fetchAgentReleases: jest.fn(),
       fetchAgentRelease: jest.fn(),
@@ -1529,6 +1530,29 @@ describe('createRouter', () => {
       expect(services.agentInfoService.setAutoDeploy).toHaveBeenCalledWith(
         agentQuery,
         false,
+        'mock-user-token',
+      );
+    });
+
+    it('GET /agent-workload forwards to the service with the user token', async () => {
+      const workload = { endpoints: { a2a: { port: 8001, type: 'A2A' } } };
+      services.agentInfoService.fetchAgentWorkload.mockResolvedValue(workload);
+
+      const response = await request(app)
+        .get('/agent-workload')
+        .query(agentQuery);
+      const invalid = await request(app)
+        .get('/agent-workload')
+        .query({ namespaceName: 'default' });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual(workload);
+      expect(invalid.status).toBe(400);
+      expect(
+        services.agentInfoService.fetchAgentWorkload,
+      ).toHaveBeenCalledTimes(1);
+      expect(services.agentInfoService.fetchAgentWorkload).toHaveBeenCalledWith(
+        agentQuery,
         'mock-user-token',
       );
     });
