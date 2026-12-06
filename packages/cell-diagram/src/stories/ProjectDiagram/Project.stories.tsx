@@ -3,6 +3,7 @@ import { CellDiagram } from '../../Diagram';
 import {
   Container,
   PreviewContainer,
+  agentMenu,
   componentMenu,
   handleComponentDoubleClick,
 } from '../utils';
@@ -11,6 +12,7 @@ import {
   singleComponentModel,
   singleExposedComponentModel,
   allComponentModel,
+  agentModel,
   componentDependencyModel,
   unlinkConfigurationModel,
   testModel1,
@@ -71,6 +73,13 @@ export const AllComponentTypes: Story = {
 export const ComponentDependencies: Story = {
   args: {
     project: componentDependencyModel,
+  },
+};
+
+export const Agents: Story = {
+  args: {
+    project: agentModel,
+    componentMenu: agentMenu,
   },
 };
 

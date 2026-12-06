@@ -45,6 +45,7 @@ export enum ComponentType {
   TEST = 'test',
   EXTERNAL_CONSUMER = 'external-consumer',
   SYSTEM_COMPONENT = 'system',
+  AGENT = 'agent',
 }
 
 export type ExternalConsumerLinkSelectEvent = BaseEvent & {
@@ -199,6 +200,8 @@ export interface Links {
 export interface MoreVertMenuItem {
   label: string;
   callback: (id: string, version?: string) => void;
+  /** Types of the nodes whose menu shows the item. Every type when unset. */
+  componentTypes?: ComponentType[];
 }
 
 export enum DiagramLayer {

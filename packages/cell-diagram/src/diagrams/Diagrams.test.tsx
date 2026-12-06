@@ -3,7 +3,8 @@ import { act, render } from '@testing-library/react';
 import { ReactNode } from 'react';
 import { CellDiagramThemeProvider } from '../theme';
 import { ComponentType, Organization, Project } from '../types';
-import { MAIN_CELL, PROJECT_NODE } from '../resources';
+import { COMPONENT_NODE, MAIN_CELL, PROJECT_NODE } from '../resources';
+import { AgentIcon } from '../resources/assets/icons';
 import { RevealClass } from '../utils/animations';
 import { ProjectDiagram } from './ProjectDiagram';
 import { OrgDiagram } from './OrgDiagram';
@@ -81,6 +82,41 @@ describe('ProjectDiagram', () => {
     expect(
       container.querySelector(`div[data-nodeid="${MAIN_CELL}"]`),
     ).not.toHaveClass(RevealClass.SCALE);
+  });
+
+  it('draws an agent with the agent icon', () => {
+    const withAgent: Project = {
+      ...project,
+      components: [
+        ...project.components,
+        {
+          id: 'support-triage',
+          version: '1.0.0',
+          type: ComponentType.AGENT,
+          services: {},
+          connections: [],
+        },
+      ],
+    };
+    const { container } = render(
+      <ProjectDiagram project={withAgent} animation={false} />,
+      { wrapper: Wrapper },
+    );
+    finishLoading();
+
+    const agentIconPath = render(<AgentIcon />)
+      .container.querySelector('path')
+      ?.getAttribute('d');
+    const nodeIconPaths = (id: string) =>
+      Array.from(
+        container.querySelectorAll(
+          `div[data-nodeid="${COMPONENT_NODE}|${id}"] path`,
+        ),
+      ).map(path => path.getAttribute('d'));
+
+    expect(agentIconPath).toBeTruthy();
+    expect(nodeIconPaths('support-triage')).toContain(agentIconPath);
+    expect(nodeIconPaths('User Service')).not.toContain(agentIconPath);
   });
 });
 

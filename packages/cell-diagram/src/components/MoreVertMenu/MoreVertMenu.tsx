@@ -31,6 +31,17 @@ interface MoreVertMenuProps {
   onClose?: () => void;
 }
 
+/** The menu items that the node of a component shows, as its type allows. */
+export function menuItemsFor(
+  component: Component,
+  menuItems: MoreVertMenuItem[] = [],
+): MoreVertMenuItem[] {
+  return menuItems.filter(
+    item =>
+      !item.componentTypes || item.componentTypes.includes(component.type),
+  );
+}
+
 export function MoreVertMenu(props: MoreVertMenuProps) {
   const { component, menuItems, onClose } = props;
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);

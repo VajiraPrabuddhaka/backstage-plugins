@@ -28,6 +28,7 @@ export { ScheduledTaskIcon } from './ScheduledTaskIcon';
 export { AddCheckIcon } from './AddCheckIcon';
 export { WebhookIcon } from './WebhookIcon';
 export { DatabaseIcon } from './DatabaseIcon';
+export { AgentIcon } from './AgentIcon';
 
 // Language icons
 export { CodeIcon as codeIcon } from './CodeIcon';

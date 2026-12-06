@@ -65,6 +65,9 @@ const k8sWorkload = (
 describe('CellDiagramInfoService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    // A call that a test queues no response for, such as the agents list,
+    // gets an empty page.
+    mockGET.mockResolvedValue(createOkResponse({ items: [], pagination: {} }));
   });
 
   describe('fetchProjectInfo', () => {
@@ -850,6 +853,357 @@ describe('CellDiagramInfoService', () => {
         );
       });
     });
+
+    describe('agents', () => {
+      const k8sAgent = (name: string, spec: Record<string, any> = {}) => ({
+        metadata: { name, namespace: 'test-ns' },
+        spec: {
+          owner: { projectName: 'my-project' },
+          agentType: { kind: 'AgentType', name: 'agent-sandbox' },
+          ...spec,
+        },
+      });
+
+      // The Workload that an agent's build writes.
+      const agentWorkload = (agentName: string) => ({
+        metadata: { name: `${agentName}-workload`, namespace: 'test-ns' },
+        spec: {
+          owner: { projectName: 'my-project', agentName },
+          endpoints: { a2a: { port: 8000, protocol: 'A2A', type: 'A2A' } },
+        },
+      });
+
+      const agentEndpoint = (agentName: string, visibility: string[]) => ({
+        metadata: { name: `${agentName}-a2a`, namespace: 'test-ns' },
+        spec: {
+          owner: { projectName: 'my-project', agentName },
+          type: { kind: 'EndpointType', name: 'a2a-http' },
+          visibility,
+          backendRefs: [
+            {
+              name: agentName,
+              kind: 'Agent',
+              agent: { name: agentName, endpoint: 'a2a' },
+            },
+          ],
+        },
+      });
+
+      // Path-aware mock: the agents are listed beside the components and
+      // workloads, and the Endpoints once there are agents.
+      const wireProject = (lists: {
+        components?: any[];
+        workloads?: any[];
+        agents?: any[];
+        endpoints?: any[];
+      }) => {
+        mockGET.mockImplementation((path: string) => {
+          const kind = path.split('/').pop() as keyof typeof lists;
+          return Promise.resolve(
+            createOkResponse({ items: lists[kind] ?? [], pagination: {} }),
+          );
+        });
+      };
+
+      const fetchProject = () =>
+        createService().fetchProjectInfo(
+          { projectName: 'my-project', namespaceName: 'test-ns' },
+          'token',
+        );
+
+      it('draws an agent with its tools, the agents it calls and its models', async () => {
+        wireProject({
+          components: [
+            k8sComponent('gitea-mcp', 'deployment/service'),
+            k8sComponent('lago-mcp', 'deployment/service'),
+          ],
+          workloads: [
+            agentWorkload('billing-agent'),
+            agentWorkload('support-triage'),
+          ],
+          agents: [
+            k8sAgent('billing-agent', {
+              models: { resources: [{ ref: 'openrouter' }] },
+              tools: {
+                mcp: [
+                  {
+                    component: {
+                      project: 'my-project',
+                      name: 'lago-mcp',
+                      endpoint: 'mcp',
+                    },
+                    envBindings: { address: 'LAGO_MCP_URL' },
+                  },
+                ],
+              },
+            }),
+            k8sAgent('support-triage', {
+              models: { resources: [{ ref: 'openrouter' }] },
+              tools: {
+                mcp: [
+                  {
+                    component: { name: 'gitea-mcp', endpoint: 'mcp' },
+                    envBindings: { address: 'GITEA_MCP_URL' },
+                  },
+                ],
+                a2a: [
+                  {
+                    agent: { name: 'billing-agent', endpoint: 'a2a' },
+                    envBindings: { address: 'BILLING_AGENT_URL' },
+                  },
+                ],
+              },
+            }),
+          ],
+          endpoints: [
+            agentEndpoint('billing-agent', ['project']),
+            agentEndpoint('support-triage', ['project']),
+          ],
+        });
+
+        const result = await fetchProject();
+
+        expect(result!.components.map(c => [c.id, c.type])).toEqual([
+          ['gitea-mcp', 'service'],
+          ['lago-mcp', 'service'],
+          ['billing-agent', 'agent'],
+          ['support-triage', 'agent'],
+        ]);
+        const triage = result!.components.find(c => c.id === 'support-triage')!;
+        expect(Object.keys(triage.services)).toEqual(['a2a']);
+        expect(triage.services.a2a).toEqual(
+          expect.objectContaining({
+            type: 'A2A',
+            deploymentMetadata: {
+              gateways: {
+                internet: { isExposed: false },
+                intranet: { isExposed: false },
+              },
+            },
+          }),
+        );
+        expect(triage.connections).toEqual([
+          expect.objectContaining({
+            id: 'test-ns:my-project:gitea-mcp:mcp',
+            label: 'gitea-mcp/mcp',
+            type: 'http',
+            onPlatform: true,
+          }),
+          expect.objectContaining({
+            id: 'test-ns:my-project:billing-agent:a2a',
+            label: 'billing-agent/a2a',
+            type: 'http',
+            onPlatform: true,
+          }),
+          // The id a component's dependency on the Resource has, so that
+          // every consumer shares the Resource's node.
+          expect.objectContaining({
+            id: 'test-ns:my-project:openrouter:resource',
+            label: 'openrouter',
+            type: 'datastore',
+            onPlatform: true,
+          }),
+        ]);
+        const billing = result!.components.find(c => c.id === 'billing-agent')!;
+        expect(billing.connections.map(c => c.id)).toEqual([
+          'test-ns:my-project:lago-mcp:mcp',
+          'test-ns:my-project:openrouter:resource',
+        ]);
+      });
+
+      it('exposes an agent on the gateways that the visibility of its Endpoints names', async () => {
+        wireProject({
+          workloads: [agentWorkload('billing-agent'), agentWorkload('helper')],
+          agents: [k8sAgent('billing-agent'), k8sAgent('helper')],
+          endpoints: [agentEndpoint('billing-agent', ['external', 'internal'])],
+        });
+
+        const result = await fetchProject();
+
+        const gateways = (id: string) =>
+          result!.components.find(c => c.id === id)!.services.a2a
+            .deploymentMetadata!.gateways;
+        expect(gateways('billing-agent').internet.isExposed).toBe(true);
+        expect(gateways('billing-agent').intranet.isExposed).toBe(true);
+        expect(gateways('helper').internet.isExposed).toBe(false);
+        expect(gateways('helper').intranet.isExposed).toBe(false);
+      });
+
+      it('marks a tool and an agent of another project as off the platform', async () => {
+        wireProject({
+          agents: [
+            k8sAgent('support-triage', {
+              tools: {
+                mcp: [
+                  {
+                    component: {
+                      project: 'shared',
+                      name: 'search-mcp',
+                      endpoint: 'mcp',
+                    },
+                    envBindings: {},
+                  },
+                ],
+                a2a: [
+                  {
+                    agent: {
+                      project: 'billing',
+                      name: 'billing-agent',
+                      endpoint: 'a2a',
+                    },
+                    envBindings: {},
+                  },
+                ],
+              },
+            }),
+          ],
+        });
+
+        const result = await fetchProject();
+
+        expect(result!.components[0].connections).toEqual([
+          expect.objectContaining({
+            id: 'test-ns:shared:search-mcp:mcp',
+            onPlatform: false,
+          }),
+          expect.objectContaining({
+            id: 'test-ns:billing:billing-agent:a2a',
+            onPlatform: false,
+          }),
+        ]);
+      });
+
+      it('takes the workload of an agent from the Agent when it has one inline', async () => {
+        wireProject({
+          workloads: [agentWorkload('support-triage')],
+          agents: [
+            k8sAgent('support-triage', {
+              workload: {
+                container: { image: 'triage:1' },
+                endpoints: { chat: { port: 9000, type: 'A2A' } },
+                dependencies: { resources: [{ ref: 'tickets-db' }] },
+              },
+            }),
+          ],
+        });
+
+        const result = await fetchProject();
+
+        const triage = result!.components[0];
+        expect(Object.keys(triage.services)).toEqual(['chat']);
+        expect(triage.connections.map(c => c.id)).toEqual([
+          'test-ns:my-project:tickets-db:resource',
+        ]);
+      });
+
+      it('draws a project that has agents and no components', async () => {
+        wireProject({ agents: [k8sAgent('support-triage')] });
+
+        const result = await fetchProject();
+
+        expect(result!.components.map(c => [c.id, c.type])).toEqual([
+          ['support-triage', 'agent'],
+        ]);
+        // A node without endpoints still renders.
+        expect(Object.keys(result!.components[0].services)).toEqual(['main']);
+      });
+
+      it('leaves out an agent named like a component, which does not run', async () => {
+        wireProject({
+          components: [k8sComponent('triage', 'deployment/service')],
+          agents: [k8sAgent('triage')],
+        });
+
+        const result = await fetchProject();
+
+        expect(result!.components.map(c => [c.id, c.type])).toEqual([
+          ['triage', 'service'],
+        ]);
+      });
+
+      it('still draws the components when the agents cannot be listed', async () => {
+        mockGET.mockImplementation((path: string) =>
+          Promise.resolve(
+            path.endsWith('/agents')
+              ? {
+                  data: undefined,
+                  error: { message: 'forbidden' },
+                  response: { ok: false, status: 403, statusText: 'Forbidden' },
+                }
+              : createOkResponse({
+                  items: path.endsWith('/components')
+                    ? [k8sComponent('api', 'deployment/service')]
+                    : [],
+                  pagination: {},
+                }),
+          ),
+        );
+
+        const result = await fetchProject();
+
+        expect(result!.components.map(c => c.id)).toEqual(['api']);
+      });
+
+      it('shows the agents as not exposed when the Endpoints cannot be listed', async () => {
+        mockGET.mockImplementation((path: string) => {
+          if (path.endsWith('/endpoints')) {
+            return Promise.resolve({
+              data: undefined,
+              error: { message: 'fail' },
+              response: {
+                ok: false,
+                status: 500,
+                statusText: 'Internal Server Error',
+              },
+            });
+          }
+          const items: Record<string, any[]> = {
+            workloads: [agentWorkload('billing-agent')],
+            agents: [k8sAgent('billing-agent')],
+          };
+          return Promise.resolve(
+            createOkResponse({
+              items: items[path.split('/').pop()!] ?? [],
+              pagination: {},
+            }),
+          );
+        });
+
+        const result = await fetchProject();
+
+        expect(
+          result!.components[0].services.a2a.deploymentMetadata!.gateways
+            .internet.isExposed,
+        ).toBe(false);
+      });
+
+      it('queries no gateway metrics for an agent', async () => {
+        wireProject({
+          components: [k8sComponent('api', 'deployment/service')],
+          workloads: [agentWorkload('billing-agent')],
+          agents: [k8sAgent('billing-agent')],
+          endpoints: [agentEndpoint('billing-agent', ['external'])],
+        });
+        mockResolveForEnvironment.mockResolvedValueOnce({
+          observerUrl: 'http://observer:8080',
+        });
+        mockObsPOST.mockResolvedValue(createOkResponse({ edges: [] }));
+
+        await createService().fetchProjectInfo(
+          {
+            projectName: 'my-project',
+            namespaceName: 'test-ns',
+            environmentName: 'dev',
+          },
+          'token',
+        );
+
+        const scopes = mockObsPOST.mock.calls
+          .filter(([path]) => path === '/api/v1/metrics/query')
+          .map(([, req]) => req.body.searchScope.component);
+        expect(scopes).toEqual(['api']);
+      });
+    });
   });
 
   describe('fetchNamespaceInfo', () => {
@@ -859,6 +1213,7 @@ describe('CellDiagramInfoService', () => {
       projects: string[];
       componentsByProject: Record<string, any[]>;
       workloadsByProject: Record<string, any[]>;
+      agentsByProject?: Record<string, any[]>;
     }) => {
       mockGET.mockImplementation((path: string, req: any) => {
         if (path.endsWith('/projects')) {
@@ -886,9 +1241,63 @@ describe('CellDiagramInfoService', () => {
             }),
           );
         }
+        if (path.endsWith('/agents')) {
+          return Promise.resolve(
+            createOkResponse({
+              items: opts.agentsByProject?.[project] ?? [],
+              pagination: {},
+            }),
+          );
+        }
         return Promise.resolve(createOkResponse({ items: [], pagination: {} }));
       });
     };
+
+    it('derives a cross-cell OrgConnection from a tool of an agent in another project', async () => {
+      wireNamespace({
+        projects: ['proj-a', 'proj-b'],
+        componentsByProject: {
+          'proj-b': [k8sComponent('search-mcp', 'deployment/service')],
+        },
+        workloadsByProject: {},
+        agentsByProject: {
+          'proj-a': [
+            {
+              metadata: { name: 'support-triage', namespace: 'test-ns' },
+              spec: {
+                owner: { projectName: 'proj-a' },
+                agentType: { kind: 'AgentType', name: 'agent-sandbox' },
+                tools: {
+                  mcp: [
+                    {
+                      component: {
+                        project: 'proj-b',
+                        name: 'search-mcp',
+                        endpoint: 'mcp',
+                      },
+                      envBindings: {},
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      });
+
+      const org = await createService().fetchNamespaceInfo(
+        { namespaceName: 'test-ns' },
+        'token',
+      );
+
+      const projA = org!.projects.find(p => p.id === 'proj-a');
+      expect(projA!.components.map(c => c.id)).toEqual(['support-triage']);
+      expect(projA!.connections).toEqual([
+        expect.objectContaining({
+          target: { projectId: 'proj-b', boundary: 'wb' },
+        }),
+      ]);
+    });
 
     it('aggregates all projects in the namespace into an organization', async () => {
       wireNamespace({

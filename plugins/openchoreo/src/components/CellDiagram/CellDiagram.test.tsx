@@ -1,4 +1,4 @@
-import { render, screen, waitFor, act } from '@testing-library/react';
+import { render, screen, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 // Import from the sub-path (not the barrel) so this suite — which mocks
 // @backstage/core-plugin-api — doesn't transitively load @backstage/test-utils'
@@ -22,8 +22,9 @@ jest.mock('@backstage/plugin-catalog-react', () => ({
 
 // The component calls useNavigate() at render (for the node ⋮ menu's tab
 // navigation); the tests render <CellDiagram> without a Router, so stub it.
+const mockNavigate = jest.fn();
 jest.mock('react-router-dom', () => ({
-  useNavigate: () => jest.fn(),
+  useNavigate: () => mockNavigate,
 }));
 
 jest.mock('@backstage/core-plugin-api', () => ({
@@ -37,12 +38,45 @@ jest.mock('@backstage/core-components', () => ({
   Progress: () => <div data-testid="progress">Loading...</div>,
 }));
 
+// Each node gets a button per item of its ⋮ menu, which the diagram narrows to
+// the items for the node's type.
 jest.mock('@openchoreo/cell-diagram', () => ({
-  CellDiagram: ({ project, defaultDiagramLayer }: any) => (
+  CellDiagram: ({ project, defaultDiagramLayer, componentMenu }: any) => (
     <div data-testid="cell-diagram-view" data-layer={defaultDiagramLayer}>
       {project?.id}
+      {project?.components?.map((component: any) => (
+        <div key={component.id} data-testid={`node-${component.id}`}>
+          {(componentMenu ?? [])
+            .filter(
+              (item: any) =>
+                !item.componentTypes ||
+                item.componentTypes.includes(component.type),
+            )
+            .map((item: any) => (
+              <button
+                key={item.label}
+                onClick={() => item.callback(component.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+        </div>
+      ))}
     </div>
   ),
+  ComponentType: {
+    SERVICE: 'service',
+    WEB_APP: 'web-app',
+    SCHEDULED_TASK: 'scheduled-task',
+    MANUAL_TASK: 'manual-task',
+    API_PROXY: 'api-proxy',
+    WEB_HOOK: 'web-hook',
+    EVENT_HANDLER: 'event-handler',
+    TEST: 'test',
+    EXTERNAL_CONSUMER: 'external-consumer',
+    SYSTEM_COMPONENT: 'system',
+    AGENT: 'agent',
+  },
   DiagramLayer: {
     ARCHITECTURE: 'architecture',
     OBSERVABILITY: 'observability',
@@ -844,5 +878,103 @@ describe('CellDiagram', () => {
       expect(screen.getByTestId('cell-diagram-view')).toBeInTheDocument();
     });
     expect(mockClient.getCellDiagramInfo).toHaveBeenCalledTimes(2);
+  });
+
+  describe('node menu', () => {
+    // A project with a component and an agent, each in the catalog.
+    const renderWithAgent = async () => {
+      setupMockClient({
+        getCellDiagramInfo: jest.fn().mockResolvedValue({
+          id: 'my-project',
+          components: [
+            { id: 'svc-a', type: 'service', services: {}, connections: [] },
+            {
+              id: 'support-triage',
+              type: 'agent',
+              services: {},
+              connections: [],
+            },
+          ],
+          connections: [],
+        }),
+      });
+      mockCatalogApi.getEntities.mockImplementation(async ({ filter }: any) =>
+        filter.kind === 'Agent' || filter.kind === 'Component'
+          ? {
+              items: [
+                {
+                  kind: filter.kind,
+                  metadata: {
+                    name: filter['metadata.name'],
+                    namespace: 'test-ns',
+                  },
+                },
+              ],
+            }
+          : { items: [mkEnvEntity('dev'), mkEnvEntity('prod')] },
+      );
+
+      await act(async () => {
+        renderCell();
+      });
+      return {
+        agent: await screen.findByTestId('node-support-triage'),
+        component: await screen.findByTestId('node-svc-a'),
+      };
+    };
+
+    const labels = (node: HTMLElement) =>
+      within(node)
+        .getAllByRole('button')
+        .map(button => button.textContent);
+
+    it("offers an agent's tabs on an agent node and a component's on a component node", async () => {
+      const { agent, component } = await renderWithAgent();
+
+      expect(labels(agent)).toEqual(['Overview', 'Deploy', 'Connect']);
+      expect(labels(component)).toEqual(
+        expect.arrayContaining(['Overview', 'Deploy', 'Logs', 'Metrics']),
+      );
+      expect(labels(component)).not.toContain('Connect');
+    });
+
+    it.each([
+      ['Overview', '/catalog/test-ns/agent/support-triage'],
+      ['Deploy', '/catalog/test-ns/agent/support-triage/environments'],
+      ['Connect', '/catalog/test-ns/agent/support-triage/connect'],
+    ])('opens the Agent page from %s on an agent node', async (tab, path) => {
+      const { agent } = await renderWithAgent();
+
+      await act(async () => {
+        await userEvent.click(within(agent).getByRole('button', { name: tab }));
+      });
+
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(path));
+      expect(mockCatalogApi.getEntities).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filter: {
+            kind: 'Agent',
+            'metadata.name': 'support-triage',
+            'relations.partof': 'system:default/my-project',
+          },
+        }),
+      );
+    });
+
+    it('opens the Component page from a component node', async () => {
+      const { component } = await renderWithAgent();
+
+      await act(async () => {
+        await userEvent.click(
+          within(component).getByRole('button', { name: 'Overview' }),
+        );
+      });
+
+      await waitFor(() =>
+        expect(mockNavigate).toHaveBeenCalledWith(
+          '/catalog/test-ns/component/svc-a',
+        ),
+      );
+    });
   });
 });

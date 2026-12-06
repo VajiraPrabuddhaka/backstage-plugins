@@ -45,6 +45,21 @@ type WorkloadEndpoint = OpenChoreoComponents['schemas']['WorkloadEndpoint'];
 type EndpointDependency = OpenChoreoComponents['schemas']['WorkloadConnection'];
 type ResourceDependency =
   OpenChoreoComponents['schemas']['WorkloadResourceDependency'];
+type Agent = OpenChoreoComponents['schemas']['Agent'];
+type AgentSpec = OpenChoreoComponents['schemas']['AgentSpec'];
+type Endpoint = OpenChoreoComponents['schemas']['Endpoint'];
+type OpenChoreoApiClient = ReturnType<typeof createOpenChoreoApiClient>;
+
+// The endpoint of a component or an agent that a node calls: a dependency of
+// its workload, or an MCP or A2A tool of an agent.
+type EndpointTarget = Pick<
+  EndpointDependency,
+  'project' | 'component' | 'releaseLine' | 'name'
+>;
+
+// What a node needs of a workload: the inline one of an Agent has no owner.
+type WorkloadShape = Pick<WorkloadSpec, 'endpoints' | 'dependencies'>;
+type Visibility = NonNullable<WorkloadEndpoint['visibility']>;
 
 type HttpMetrics = ObservabilityComponents['schemas']['HttpMetricsTimeSeries'];
 type RuntimeTopologyMetrics =
@@ -135,6 +150,17 @@ interface CompleteComponent {
   workload?: WorkloadSpec;
 }
 
+// An agent, with the workload it runs and the visibility of each of its
+// workload endpoints. An agent has only its main line, so its node id is its
+// name.
+interface CompleteAgent {
+  name: string;
+  spec?: AgentSpec;
+  workload?: WorkloadShape;
+  /** Visibility of each workload endpoint, from the Endpoints routing to it. */
+  endpointVisibility: Map<string, Visibility>;
+}
+
 enum ComponentType {
   SERVICE = 'service',
   WEB_APP = 'web-app',
@@ -146,6 +172,7 @@ enum ComponentType {
   TEST = 'test',
   EXTERNAL_CONSUMER = 'external-consumer',
   SYSTEM_COMPONENT = 'system',
+  AGENT = 'agent',
 }
 
 enum ConnectionType {
@@ -170,6 +197,58 @@ function componentScope(
   return badge === MAIN_RELEASE_LINE
     ? { component: componentName, releaseLine: MAIN_RELEASE_LINE }
     : { component: componentName };
+}
+
+function isAgentNode(node: Component): boolean {
+  return (node.type as string) === ComponentType.AGENT;
+}
+
+// One service per workload endpoint, exposed on the gateways its visibility
+// names. A node without endpoints gets a default service so that it renders.
+function buildServices(
+  nodeId: string,
+  label: string,
+  endpoints: { [key: string]: WorkloadEndpoint },
+): { [key: string]: any } {
+  const services: { [key: string]: any } = {};
+
+  if (Object.keys(endpoints).length > 0) {
+    Object.entries(endpoints).forEach(([endpointName, endpoint]) => {
+      const visibility = endpoint.visibility ?? [];
+      services[endpointName] = {
+        id: nodeId,
+        label,
+        type: endpoint.type || 'SERVICE',
+        dependencyIds: [],
+        deploymentMetadata: {
+          gateways: {
+            internet: {
+              isExposed: visibility.includes('external'),
+            },
+            intranet: {
+              isExposed: visibility.includes('internal'),
+            },
+          },
+        },
+      };
+    });
+  } else {
+    // Fallback: create a default service entry so the component renders
+    services.main = {
+      id: nodeId,
+      label,
+      type: 'SERVICE',
+      dependencyIds: [],
+      deploymentMetadata: {
+        gateways: {
+          internet: { isExposed: false },
+          intranet: { isExposed: false },
+        },
+      },
+    };
+  }
+
+  return services;
 }
 
 /**
@@ -212,12 +291,12 @@ export class CellDiagramInfoService implements CellDiagramService {
         logger: this.logger,
       });
 
-      // Fetch components and workloads in parallel (2 calls instead of N+1).
-      // We don't need to fetch Resources here: the cell-diagram lib synthesizes
-      // resource nodes from each Datastore connection a workload declares.
-      // Resources that aren't consumed by any workload are not part of the
-      // wired topology and won't appear in the diagram.
-      const [componentItems, workloadItems] = await Promise.all([
+      // Fetch components, workloads and agents in parallel (3 calls instead of
+      // N+1). We don't need to fetch Resources here: the cell-diagram lib
+      // synthesizes resource nodes from each Datastore connection a workload
+      // or an agent's model declares. Resources that aren't consumed are not
+      // part of the wired topology and won't appear in the diagram.
+      const [componentItems, workloadItems, agentItems] = await Promise.all([
         fetchAllPages(cursor =>
           client
             .GET('/api/v1/namespaces/{namespaceName}/components', {
@@ -252,24 +331,31 @@ export class CellDiagramInfoService implements CellDiagramService {
               return res.data;
             }),
         ),
+        this.listAgents(client, namespaceName, projectName),
       ]);
 
-      if (!componentItems.length) {
+      if (!componentItems.length && !agentItems.length) {
         this.logger.info(
-          `No components in project '${projectName}'; returning empty cell diagram`,
+          `No components or agents in project '${projectName}'; returning empty cell diagram`,
         );
         return this.buildProject(projectName, namespaceName, []);
       }
 
       // Map component name to workload spec, keyed by owner.componentName
       // (not workload metadata name, which differs). Release line workloads
-      // are grouped per component, keyed by owner.releaseLine.
+      // are grouped per component, keyed by owner.releaseLine. The workload
+      // that an agent's build writes is keyed by owner.agentName.
       const workloadMap = new Map<string, WorkloadSpec>();
       const lineWorkloadMap = new Map<string, Map<string, WorkloadSpec>>();
+      const agentWorkloadMap = new Map<string, WorkloadSpec>();
       for (const workload of workloadItems) {
         const owner = workload.spec?.owner as
-          | { componentName?: string; releaseLine?: string }
+          | { componentName?: string; agentName?: string; releaseLine?: string }
           | undefined;
+        if (owner?.agentName && workload.spec) {
+          agentWorkloadMap.set(owner.agentName, workload.spec as WorkloadSpec);
+          continue;
+        }
         const componentName = owner?.componentName;
         if (!componentName || !workload.spec) continue;
         const spec = workload.spec as WorkloadSpec;
@@ -322,10 +408,39 @@ export class CellDiagramInfoService implements CellDiagramService {
         })
         .filter(comp => comp.name);
 
+      // An Agent cannot share its name with a Component of its namespace: the
+      // controller does not run it, and its node would take the component's.
+      const componentNames = new Set(
+        componentItems.map(comp => comp.metadata?.name),
+      );
+      const agents = agentItems.filter(
+        agent =>
+          agent.metadata?.name && !componentNames.has(agent.metadata.name),
+      );
+      const endpointVisibility = agents.length
+        ? await this.listAgentEndpointVisibility(
+            client,
+            namespaceName,
+            projectName,
+          )
+        : new Map<string, Map<string, Visibility>>();
+      const completeAgents: CompleteAgent[] = agents.map(agent => ({
+        name: agent.metadata.name,
+        spec: agent.spec,
+        // The controller runs the Agent's inline workload when it has one,
+        // and otherwise the Workload that its build writes.
+        workload:
+          agent.spec?.workload ?? agentWorkloadMap.get(agent.metadata.name),
+        endpointVisibility:
+          endpointVisibility.get(agent.metadata.name) ??
+          new Map<string, Visibility>(),
+      }));
+
       const project = this.buildProject(
         projectName,
         namespaceName,
         completeComponents,
+        completeAgents,
       );
 
       if (environmentName) {
@@ -346,6 +461,97 @@ export class CellDiagramInfoService implements CellDiagramService {
       );
       return undefined;
     }
+  }
+
+  /**
+   * Lists the agents of a project. When they cannot be listed, as for a user
+   * who may view the project's components but not its agents, the diagram
+   * leaves them out and still shows the components.
+   */
+  private async listAgents(
+    client: OpenChoreoApiClient,
+    namespaceName: string,
+    projectName: string,
+  ): Promise<Agent[]> {
+    try {
+      return await fetchAllPages(cursor =>
+        client
+          .GET('/api/v1/namespaces/{namespaceName}/agents', {
+            params: {
+              path: { namespaceName },
+              query: { project: projectName, limit: 100, cursor },
+            },
+          })
+          .then(res => {
+            if (res.error || !res.response.ok) {
+              throw new Error(
+                `Failed to fetch agents: ${res.response.status} ${res.response.statusText}`,
+              );
+            }
+            return res.data;
+          }),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Leaving the agents of project '${projectName}' out of the cell diagram: ${error}`,
+      );
+      return [];
+    }
+  }
+
+  /**
+   * The visibility of each workload endpoint of the project's agents, keyed
+   * by agent and then by workload endpoint. An agent is exposed through the
+   * Endpoints that route to it, as its workload endpoints carry no visibility
+   * that its type renders. When the Endpoints cannot be listed, the agents
+   * show as not exposed.
+   */
+  private async listAgentEndpointVisibility(
+    client: OpenChoreoApiClient,
+    namespaceName: string,
+    projectName: string,
+  ): Promise<Map<string, Map<string, Visibility>>> {
+    const visibility = new Map<string, Map<string, Visibility>>();
+    let endpoints: Endpoint[];
+    try {
+      endpoints = await fetchAllPages(cursor =>
+        client
+          .GET('/api/v1/namespaces/{namespaceName}/endpoints', {
+            params: {
+              path: { namespaceName },
+              query: { project: projectName, limit: 100, cursor },
+            },
+          })
+          .then(res => {
+            if (res.error || !res.response.ok) {
+              throw new Error(
+                `Failed to fetch endpoints: ${res.response.status} ${res.response.statusText}`,
+              );
+            }
+            return res.data;
+          }),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Showing the agents of project '${projectName}' as not exposed: ${error}`,
+      );
+      return visibility;
+    }
+
+    for (const endpoint of endpoints) {
+      for (const backend of endpoint.spec?.backendRefs ?? []) {
+        if (backend.kind !== 'Agent' || !backend.agent) continue;
+        const { name, endpoint: workloadEndpoint } = backend.agent;
+        const byEndpoint =
+          visibility.get(name) ?? new Map<string, Visibility>();
+        byEndpoint.set(workloadEndpoint, [
+          ...(byEndpoint.get(workloadEndpoint) ?? []),
+          ...(endpoint.spec?.visibility ?? []),
+        ]);
+        visibility.set(name, byEndpoint);
+      }
+    }
+    return visibility;
   }
 
   /**
@@ -555,7 +761,8 @@ export class CellDiagramInfoService implements CellDiagramService {
   /**
    * Per-component HTTP metrics → gateway observations.
    * Sums per-component request rates from /api/v1/metrics/query and attaches
-   * the result to any exposed gateway (internet/intranet).
+   * the result to any exposed gateway (internet/intranet). Agents are skipped,
+   * as the metrics query has no scope for an agent.
    */
   private async enrichGatewaysFromHttpMetrics(
     project: Project,
@@ -582,6 +789,7 @@ export class CellDiagramInfoService implements CellDiagramService {
 
     await Promise.all(
       project.components.map(async component => {
+        if (isAgentNode(component)) return;
         try {
           const { data, error, response } = await obsClient.POST(
             '/api/v1/metrics/query',
@@ -835,6 +1043,7 @@ export class CellDiagramInfoService implements CellDiagramService {
     projectName: string,
     namespaceName: string,
     completeComponents: CompleteComponent[],
+    completeAgents: CompleteAgent[] = [],
   ): Project {
     const components: Component[] = completeComponents
       .filter(component => {
@@ -897,47 +1106,14 @@ export class CellDiagramInfoService implements CellDiagramService {
         const endpoints = (component.workload?.endpoints || {}) as {
           [key: string]: WorkloadEndpoint;
         };
-        const services: { [key: string]: any } = {};
-        let hasHttpEndpoint = false;
-
-        if (Object.keys(endpoints).length > 0) {
-          Object.entries(endpoints).forEach(([endpointName, endpoint]) => {
-            const visibility = endpoint.visibility ?? [];
-            if (endpoint.type === 'HTTP') {
-              hasHttpEndpoint = true;
-            }
-            services[endpointName] = {
-              id: component.name || '',
-              label: component.label,
-              type: endpoint.type || 'SERVICE',
-              dependencyIds: [],
-              deploymentMetadata: {
-                gateways: {
-                  internet: {
-                    isExposed: visibility.includes('external'),
-                  },
-                  intranet: {
-                    isExposed: visibility.includes('internal'),
-                  },
-                },
-              },
-            };
-          });
-        } else {
-          // Fallback: create a default service entry so the component renders
-          services.main = {
-            id: component.name || '',
-            label: component.label,
-            type: 'SERVICE',
-            dependencyIds: [],
-            deploymentMetadata: {
-              gateways: {
-                internet: { isExposed: false },
-                intranet: { isExposed: false },
-              },
-            },
-          };
-        }
+        const services = buildServices(
+          component.name || '',
+          component.label,
+          endpoints,
+        );
+        const hasHttpEndpoint = Object.values(endpoints).some(
+          endpoint => endpoint.type === 'HTTP',
+        );
 
         const pageVariant = this.componentTypeUtils.getPageVariant(
           component.type!,
@@ -956,18 +1132,111 @@ export class CellDiagramInfoService implements CellDiagramService {
       })
       .filter((component): component is Component => component !== null);
 
+    const agents = completeAgents.map(agent =>
+      this.buildAgent(agent, namespaceName, projectName, completeComponents),
+    );
+
     return {
       id: projectName,
       name: projectName,
       modelVersion: '1.0.0',
-      components,
+      components: [...components, ...agents],
       connections: [],
       configurations: [],
     };
   }
 
+  // An agent node serves its workload endpoints, exposed as the Endpoints
+  // routing to them say.
+  private buildAgent(
+    agent: CompleteAgent,
+    namespaceName: string,
+    projectName: string,
+    completeComponents: CompleteComponent[],
+  ): Component {
+    const endpoints = Object.fromEntries(
+      Object.entries(agent.workload?.endpoints ?? {}).map(
+        ([name, endpoint]) => [
+          name,
+          {
+            ...endpoint,
+            visibility: agent.endpointVisibility.get(name) ?? [],
+          },
+        ],
+      ),
+    );
+
+    return {
+      id: agent.name,
+      label: agent.name,
+      version: '1.0.0',
+      type: ComponentType.AGENT,
+      services: buildServices(agent.name, agent.name, endpoints),
+      connections: this.generateAgentConnections(
+        agent,
+        namespaceName,
+        projectName,
+        completeComponents,
+      ),
+    } as Component;
+  }
+
+  /**
+   * The edges of an agent: the dependencies of its workload, as for a
+   * component, the components and agents whose endpoints it calls as MCP and
+   * A2A tools, and the Resources that provide its models. A tool or a model
+   * that an Endpoint serves has no edge, as OpenChoreo does not resolve one
+   * yet.
+   */
+  private generateAgentConnections(
+    agent: CompleteAgent,
+    namespaceName: string,
+    projectName: string,
+    completeComponents: CompleteComponent[],
+  ): CellDiagramConnection[] {
+    const tools = agent.spec?.tools;
+    const mcpTargets: EndpointTarget[] = (tools?.mcp ?? []).flatMap(tool =>
+      tool.component
+        ? [
+            {
+              project: tool.component.project,
+              component: tool.component.name,
+              releaseLine: tool.component.releaseLine,
+              name: tool.component.endpoint,
+            },
+          ]
+        : [],
+    );
+    const a2aTargets: EndpointTarget[] = (tools?.a2a ?? []).flatMap(tool =>
+      tool.agent
+        ? [
+            {
+              project: tool.agent.project,
+              component: tool.agent.name,
+              name: tool.agent.endpoint,
+            },
+          ]
+        : [],
+    );
+
+    return this.generateConnections(
+      [
+        ...(agent.workload?.dependencies?.endpoints ?? []),
+        ...mcpTargets,
+        ...a2aTargets,
+      ],
+      [
+        ...(agent.workload?.dependencies?.resources ?? []),
+        ...(agent.spec?.models?.resources ?? []),
+      ],
+      namespaceName,
+      projectName,
+      completeComponents,
+    );
+  }
+
   private generateConnections(
-    endpointDependencies: EndpointDependency[] | undefined,
+    endpointDependencies: EndpointTarget[] | undefined,
     resourceDependencies: ResourceDependency[] | undefined,
     namespaceName: string,
     projectName: string,
@@ -1016,7 +1285,7 @@ export class CellDiagramInfoService implements CellDiagramService {
   }
 
   private buildEndpointConnections(
-    dependencies: EndpointDependency[],
+    dependencies: EndpointTarget[],
     namespaceName: string,
     projectName: string,
     completeComponents: CompleteComponent[],
@@ -1060,7 +1329,7 @@ export class CellDiagramInfoService implements CellDiagramService {
    * the component's main line when it names none.
    */
   private findDependencyTarget(
-    dependency: EndpointDependency,
+    dependency: EndpointTarget,
     completeComponents: CompleteComponent[],
   ): CompleteComponent | undefined {
     return completeComponents.find(

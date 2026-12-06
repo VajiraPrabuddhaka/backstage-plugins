@@ -1,6 +1,6 @@
 import styled from '@emotion/styled';
 import { action } from '@storybook/addon-actions';
-import { MoreVertMenuItem } from '../types';
+import { ComponentType, MoreVertMenuItem } from '../types';
 
 export const Container = styled.div`
   height: calc(100vh - 40px);
@@ -24,6 +24,17 @@ export const componentMenu: MoreVertMenuItem[] = [
     label: 'Observe',
     callback: (...args: [string, string?]) =>
       action('Observe menu item clicked')(...args),
+  },
+];
+
+// The component menu, plus an item that only agent nodes show.
+export const agentMenu: MoreVertMenuItem[] = [
+  ...componentMenu,
+  {
+    label: 'Chat',
+    componentTypes: [ComponentType.AGENT],
+    callback: (...args: [string, string?]) =>
+      action('Chat menu item clicked')(...args),
   },
 ];
 

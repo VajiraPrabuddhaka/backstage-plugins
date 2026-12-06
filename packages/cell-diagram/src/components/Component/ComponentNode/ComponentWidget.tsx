@@ -22,6 +22,7 @@ import { ExternalConsumerLinkSelectEvent } from '../../../types';
 import { CellBounds } from '../../Cell/CellNode/CellModel';
 import { BaseEvent } from '@projectstorm/react-canvas-core';
 import { ComponentPortModel } from '../ComponentPort/ComponentPortModel';
+import { menuItemsFor } from '../../MoreVertMenu/MoreVertMenu';
 
 interface ComponentWidgetProps {
   node: ComponentModel;
@@ -161,7 +162,7 @@ export function ComponentWidget(props: ComponentWidgetProps) {
           node.isNodeSelected(selectedLink as ComponentLinkModel, node.getID())
         }
         isFocused={node.getID() === focusedNodeId || isHovered}
-        menuItems={componentMenu ?? []}
+        menuItems={menuItemsFor(node.component, componentMenu)}
         onFocusOut={handleMouseLeave}
       />
       <Tooltip title={tooltip} placement="bottom" enterNextDelay={500} arrow>

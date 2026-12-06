@@ -16,6 +16,7 @@ import {
   WebhookIcon,
   ExternalConsumerIcon,
   SettingsIcon,
+  AgentIcon,
 } from '../../../../resources/assets/icons';
 import * as icons from '../../../../resources/assets/icons'; // import all icon SVGs as an object
 import { MoreVertMenu } from '../../../MoreVertMenu/MoreVertMenu';
@@ -63,6 +64,8 @@ export function ComponentHeadWidget(props: ServiceHeadProps) {
         return <ExternalConsumerIcon />;
       case ComponentType.SYSTEM_COMPONENT:
         return <SettingsIcon />;
+      case ComponentType.AGENT:
+        return <AgentIcon />;
       default:
         return <ServiceIcon />;
     }

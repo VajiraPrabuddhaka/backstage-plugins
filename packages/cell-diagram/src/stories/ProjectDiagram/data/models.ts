@@ -171,6 +171,83 @@ export const allComponentModel = {
       services: {},
       connections: [],
     },
+    {
+      id: 'Agent',
+      version: '0.2.0',
+      type: 'agent',
+      services: {},
+      connections: [],
+    },
+  ],
+  modelVersion: '0.4.0',
+} as Project;
+
+// Agents beside the components they call: an MCP server of a component, another
+// agent over A2A, and a model that a Resource of the project provides.
+export const agentModel = {
+  id: 'support-desk',
+  name: 'support-desk',
+  components: [
+    {
+      id: 'gitea-mcp',
+      version: '1.0.0',
+      type: ComponentType.SERVICE,
+      services: {},
+      connections: [],
+    },
+    {
+      id: 'lago-mcp',
+      version: '1.0.0',
+      type: ComponentType.SERVICE,
+      services: {},
+      connections: [],
+    },
+    {
+      id: 'billing-agent',
+      version: '1.0.0',
+      type: ComponentType.AGENT,
+      services: {},
+      connections: [
+        {
+          id: 'default:support-desk:lago-mcp:mcp',
+          label: 'lago-mcp/mcp',
+          type: ConnectionType.HTTP,
+          onPlatform: true,
+        },
+        {
+          id: 'default:support-desk:openrouter:resource',
+          label: 'openrouter',
+          type: ConnectionType.Datastore,
+          onPlatform: true,
+        },
+      ],
+    },
+    {
+      id: 'support-triage',
+      version: '1.0.0',
+      type: ComponentType.AGENT,
+      services: {},
+      connections: [
+        {
+          id: 'default:support-desk:gitea-mcp:mcp',
+          label: 'gitea-mcp/mcp',
+          type: ConnectionType.HTTP,
+          onPlatform: true,
+        },
+        {
+          id: 'default:support-desk:billing-agent:a2a',
+          label: 'billing-agent/a2a',
+          type: ConnectionType.HTTP,
+          onPlatform: true,
+        },
+        {
+          id: 'default:support-desk:openrouter:resource',
+          label: 'openrouter',
+          type: ConnectionType.Datastore,
+          onPlatform: true,
+        },
+      ],
+    },
   ],
   modelVersion: '0.4.0',
 } as Project;

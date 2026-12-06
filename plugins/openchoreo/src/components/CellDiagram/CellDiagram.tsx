@@ -28,6 +28,7 @@ import {
 import { useTheme } from '@material-ui/core/styles';
 import { openChoreoClientApiRef } from '../../api/OpenChoreoClientApi';
 import {
+  ComponentType,
   DiagramLayer,
   MoreVertMenuItem,
   Project,
@@ -67,6 +68,11 @@ const MemoCellView = memo(
     prev.project === next.project &&
     prev.mode === next.mode &&
     prev.defaultDiagramLayer === next.defaultDiagramLayer,
+);
+
+// Node types whose menu opens the tabs of a Component, or of a release line.
+const COMPONENT_NODE_TYPES = Object.values(ComponentType).filter(
+  type => type !== ComponentType.AGENT,
 );
 
 function hasObservations(project: Project | undefined): boolean {
@@ -152,6 +158,36 @@ export const CellDiagram = () => {
     [],
   );
 
+  // Resolve an agent node, whose id is the agent's name, and navigate to one
+  // of the Agent page's tabs, as for a component.
+  const navigateToAgent = useCallback(
+    async (agentName: string, subPath: string = '') => {
+      if (!agentName) return;
+      const {
+        catalogApi: api,
+        navigate: nav,
+        entity: project,
+      } = navDeps.current;
+      try {
+        const { items } = await api.getEntities({
+          filter: {
+            kind: 'Agent',
+            'metadata.name': agentName,
+            'relations.partof': stringifyEntityRef(project),
+          },
+          fields: ['kind', 'metadata.name', 'metadata.namespace'],
+        });
+        const target = items[0];
+        if (!target) return;
+        const ns = target.metadata.namespace ?? 'default';
+        nav(`/catalog/${ns}/agent/${target.metadata.name}${subPath}`);
+      } catch {
+        // A failed lookup just leaves the user on the diagram.
+      }
+    },
+    [],
+  );
+
   const projectName = entity.metadata.name;
   const namespaceName =
     entity.metadata.annotations?.[CHOREO_ANNOTATIONS.NAMESPACE];
@@ -181,13 +217,29 @@ export const CellDiagram = () => {
         ? [{ label: 'Wirelogs', path: '/wirelogs' }]
         : []),
     ];
-    return tabs.map(tab => ({
-      label: tab.label,
-      callback: (componentId: string) => {
-        void navigateToComponent(componentId, tab.path);
-      },
-    }));
-  }, [navigateToComponent, anyEnvHasRuntimeObservability]);
+    // An agent has no Logs, Metrics or Wirelogs tab, and has a Connect tab.
+    const agentTabs = [
+      { label: 'Overview', path: '' },
+      { label: 'Deploy', path: '/environments' },
+      { label: 'Connect', path: '/connect' },
+    ];
+    return [
+      ...tabs.map(tab => ({
+        label: tab.label,
+        componentTypes: COMPONENT_NODE_TYPES,
+        callback: (componentId: string) => {
+          void navigateToComponent(componentId, tab.path);
+        },
+      })),
+      ...agentTabs.map(tab => ({
+        label: tab.label,
+        componentTypes: [ComponentType.AGENT],
+        callback: (agentName: string) => {
+          void navigateToAgent(agentName, tab.path);
+        },
+      })),
+    ];
+  }, [navigateToComponent, navigateToAgent, anyEnvHasRuntimeObservability]);
 
   // Auto-select the first environment once the list resolves.
   useEffect(() => {
