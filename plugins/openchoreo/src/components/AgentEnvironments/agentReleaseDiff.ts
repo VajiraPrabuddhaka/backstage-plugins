@@ -241,7 +241,7 @@ function keyedModels(agent?: ReleaseAgent): Keyed<Model>[] {
       key: `endpoint:${endpoint.project ?? ''}/${endpoint.component}/${
         endpoint.releaseLine ?? ''
       }/${endpoint.name}`,
-      name: endpoint.component,
+      name: endpoint.component ?? '',
       detail: `endpoint ${endpoint.name}`,
       value: { endpoint } as Model,
     })),

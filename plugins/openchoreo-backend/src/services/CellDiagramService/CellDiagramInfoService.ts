@@ -1291,7 +1291,7 @@ export class CellDiagramInfoService implements CellDiagramService {
     completeComponents: CompleteComponent[],
   ): CellDiagramConnection[] {
     return dependencies.map(dependency => {
-      const dependentComponentName = dependency.component;
+      const dependentComponentName = dependency.component ?? '';
       const dependentProjectName = dependency.project || projectName;
 
       // Check if dependent component is within the same project

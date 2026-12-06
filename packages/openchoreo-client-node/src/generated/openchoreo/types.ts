@@ -5580,13 +5580,15 @@ export interface components {
     };
     /** @description Holds the resolved URL for a single connection */
     ResolvedConnection: {
-      /** @description Control plane namespace of the target component */
+      /** @description Control plane namespace of the target */
       namespace: string;
-      /** @description Name of the project that owns the target component */
+      /** @description Name of the project that owns the target */
       project: string;
-      /** @description Name of the target component */
-      component: string;
-      /** @description Name of the endpoint on the target component */
+      /** @description Name of the target component. Empty when the target is an agent. */
+      component?: string;
+      /** @description Name of the target agent. Empty when the target is a component. */
+      agent?: string;
+      /** @description Name of the endpoint on the target */
       endpoint: string;
       /**
        * @description Visibility level at which the endpoint was resolved
@@ -5597,13 +5599,15 @@ export interface components {
     };
     /** @description Represents a connection that could not be resolved */
     PendingConnection: {
-      /** @description Control plane namespace of the target component */
+      /** @description Control plane namespace of the target */
       namespace: string;
-      /** @description Name of the project that owns the target component */
+      /** @description Name of the project that owns the target */
       project: string;
-      /** @description Name of the target component */
-      component: string;
-      /** @description Name of the endpoint on the target component */
+      /** @description Name of the target component. Empty when the target is an agent. */
+      component?: string;
+      /** @description Name of the target agent. Empty when the target is a component. */
+      agent?: string;
+      /** @description Name of the endpoint on the target */
       endpoint: string;
       /** @description Describes why the connection could not be resolved */
       reason: string;
@@ -7166,9 +7170,9 @@ export interface components {
       endpoints?: {
         [key: string]: components['schemas']['WorkloadEndpoint'];
       };
-      /** @description Dependencies on other components' endpoints and on Resources */
+      /** @description Dependencies on the endpoints of other components and of agents, and on Resources */
       dependencies?: {
-        /** @description Endpoint connections to other components */
+        /** @description Endpoint connections to other components and to agents */
         endpoints?: components['schemas']['WorkloadConnection'][];
         /** @description Resource dependencies, each wiring outputs of a Resource into the container */
         resources?: components['schemas']['WorkloadResourceDependency'][];
@@ -8511,9 +8515,9 @@ export interface components {
       endpoints?: {
         [key: string]: components['schemas']['WorkloadEndpoint'];
       };
-      /** @description Dependencies on other components' endpoints and on Resources */
+      /** @description Dependencies on the endpoints of other components and of agents, and on Resources */
       dependencies?: {
-        /** @description Endpoint connections to other components */
+        /** @description Endpoint connections to other components and to agents */
         endpoints?: components['schemas']['WorkloadConnection'][];
         /**
          * @description Resource dependencies. Each entry references a Resource by name and wires named
@@ -8611,15 +8615,17 @@ export interface components {
         content?: string;
       };
     };
-    /** @description A connection to another component's endpoint */
+    /** @description A dependency on an endpoint of a component or of an agent. Exactly one of component and agent is set. */
     WorkloadConnection: {
-      /** @description Target component's project name. If empty, defaults to the same project as the consumer. */
+      /** @description Project of the target component or agent. If empty, it is the consumer's own project. */
       project?: string;
-      /** @description Target component name */
-      component: string;
-      /** @description Target component's release line. Omitted targets its main line. */
+      /** @description Name of the target component. Set exactly one of component and agent. */
+      component?: string;
+      /** @description Name of the target agent. Set exactly one of component and agent. */
+      agent?: string;
+      /** @description Release line of the target component. Omitted targets its main line. A dependency on an agent has no release line, as an agent has only its main line. */
       releaseLine?: string;
-      /** @description Target endpoint name on the target component */
+      /** @description Name of the endpoint on the target, such as a2a for the A2A endpoint of an agent */
       name: string;
       /**
        * @description Visibility level at which this connection consumes the endpoint

@@ -878,13 +878,15 @@ export interface WorkloadEndpoint {
 }
 
 export interface Dependency {
-  /** Target component's project name. If empty, defaults to the same project as the consumer. */
+  /** Project of the target component or agent. If empty, it is the consumer's own project. */
   project?: string;
-  /** Target component name */
-  component: string;
-  /** Target component's release line. Omitted targets its main line. */
+  /** Name of the target component. Set exactly one of component and agent. */
+  component?: string;
+  /** Name of the target agent. Set exactly one of component and agent. */
+  agent?: string;
+  /** Release line of the target component. Omitted targets its main line; an agent has none. */
   releaseLine?: string;
-  /** Target endpoint name on the target component */
+  /** Name of the endpoint on the target, such as a2a for the A2A endpoint of an agent */
   name: string;
   /** Visibility level at which this dependency consumes the endpoint */
   visibility: 'project' | 'namespace';

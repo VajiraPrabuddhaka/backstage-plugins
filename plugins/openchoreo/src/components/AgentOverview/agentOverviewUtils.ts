@@ -245,8 +245,8 @@ export function buildAgentWiring(
     };
     models.push({
       key: `model-endpoint:${i}`,
-      name: model.component,
-      entityRef: { kind: 'component', namespace, name: model.component },
+      name: model.component ?? '',
+      entityRef: { kind: 'component', namespace, name: model.component ?? '' },
       detail: model.name,
       envVars: Object.values(model.envBindings ?? {}),
       ...connectionState(status, key),

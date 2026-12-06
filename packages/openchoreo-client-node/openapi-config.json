@@ -19,7 +19,7 @@
   ],
   "versionField": "openChoreoVersion",
   "versionFile": "src/version.ts",
-  "lastSyncCommit": "60865254e",
-  "lastSyncDate": "2026-12-05T15:40:35+05:30",
-  "lastSyncDescription": "feat(api): add an A2A proxy for agent release bindings"
+  "lastSyncCommit": "b356c4a50",
+  "lastSyncDate": "2026-12-06T10:54:43+05:30",
+  "lastSyncDescription": "feat(cli): let a workload descriptor depend on an agent's endpoint"
 }
