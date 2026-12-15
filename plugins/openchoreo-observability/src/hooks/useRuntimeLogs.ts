@@ -11,7 +11,7 @@ import {
   componentDefaultReleaseLine,
   useSelectedReleaseLine,
 } from './useSelectedReleaseLine';
-import { entityResourceName } from '../utils/entityResource';
+import { entityAgentName, entityResourceName } from '../utils/entityResource';
 
 export interface UseRuntimeLogsOptions {
   environment: string;
@@ -42,7 +42,7 @@ export interface UseRuntimeLogsResult {
 }
 
 /**
- * Hook for fetching runtime logs for a component or Resource.
+ * Hook for fetching runtime logs for a component, Resource or agent.
  *
  * Cursor-paginated over timestamps: "load more" walks the window edge using the
  * last row's timestamp (as the new endTime when descending, startTime when
@@ -74,6 +74,7 @@ export function useRuntimeLogs(
   const componentName =
     entity.metadata.annotations?.[CHOREO_ANNOTATIONS.COMPONENT];
   const resourceName = entityResourceName(entity);
+  const agentName = entityAgentName(entity);
   const pageSize = options.limit || 50;
   const sortOrder = options.sortOrder || 'asc';
   // Empty (but defined) log levels means "none selected" → fetch nothing.
@@ -98,6 +99,7 @@ export function useRuntimeLogs(
       options.environment,
       componentName ?? null,
       resourceName ?? null,
+      agentName ?? null,
       releaseLine ?? null,
       options.timeRange,
       options.customStartTime,
@@ -130,6 +132,7 @@ export function useRuntimeLogs(
         componentName,
         {
           resource: resourceName,
+          agent: agentName,
           limit: pageSize,
           startTime,
           endTime,
@@ -147,7 +150,7 @@ export function useRuntimeLogs(
       enabled:
         enabled &&
         !!options.environment &&
-        !!(componentName || resourceName) &&
+        !!(componentName || resourceName || agentName) &&
         !noLevelsSelected,
       refetchInterval: options.isLive ? 5000 : false,
     },

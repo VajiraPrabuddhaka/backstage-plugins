@@ -11,6 +11,7 @@ import FileCopyOutlined from '@material-ui/icons/FileCopyOutlined';
 import { EventEntry as EventEntryType, EventEntryField } from './types';
 import { useEventEntryStyles } from './styles';
 import { getColumnStyle } from './columns';
+import { entryOwner } from '../../utils/entityResource';
 
 interface EventEntryProps {
   event: EventEntryType;
@@ -67,6 +68,9 @@ export const EventEntry: FC<EventEntryProps> = ({
   const objectRef = [event.metadata?.objectKind, event.metadata?.objectName]
     .filter(Boolean)
     .join('/');
+
+  // The Resource, agent or component that the event belongs to.
+  const owner = entryOwner(event.metadata, componentName);
 
   return (
     <Box
@@ -218,47 +222,19 @@ export const EventEntry: FC<EventEntryProps> = ({
                     </span>
                   </Box>
 
-                  {event.metadata?.resourceName ? (
-                    <>
-                      <Box className={classes.metadataItem}>
-                        <span className={classes.metadataKey}>
-                          Resource Name:
-                        </span>
-                        <span className={classes.metadataValue}>
-                          {event.metadata.resourceName}
-                        </span>
-                      </Box>
+                  <Box className={classes.metadataItem}>
+                    <span className={classes.metadataKey}>
+                      {`${owner.kind} Name:`}
+                    </span>
+                    <span className={classes.metadataValue}>{owner.name}</span>
+                  </Box>
 
-                      <Box className={classes.metadataItem}>
-                        <span className={classes.metadataKey}>
-                          Resource UID:
-                        </span>
-                        <span className={classes.metadataValue}>
-                          {event.metadata.resourceUid}
-                        </span>
-                      </Box>
-                    </>
-                  ) : (
-                    <>
-                      <Box className={classes.metadataItem}>
-                        <span className={classes.metadataKey}>
-                          Component Name:
-                        </span>
-                        <span className={classes.metadataValue}>
-                          {event.metadata?.componentName ?? componentName}
-                        </span>
-                      </Box>
-
-                      <Box className={classes.metadataItem}>
-                        <span className={classes.metadataKey}>
-                          Component UID:
-                        </span>
-                        <span className={classes.metadataValue}>
-                          {event.metadata?.componentUid}
-                        </span>
-                      </Box>
-                    </>
-                  )}
+                  <Box className={classes.metadataItem}>
+                    <span className={classes.metadataKey}>
+                      {`${owner.kind} UID:`}
+                    </span>
+                    <span className={classes.metadataValue}>{owner.uid}</span>
+                  </Box>
 
                   <Box className={classes.metadataItem}>
                     <span className={classes.metadataKey}>Project Name:</span>

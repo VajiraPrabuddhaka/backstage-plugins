@@ -54,6 +54,8 @@ export interface ObservabilityApi {
     options?: {
       /** Scopes the query to this Resource instead of a component. */
       resource?: string;
+      /** Scopes the query to this agent instead of a component. */
+      agent?: string;
       /** Restricts the result to this release line of the component. */
       releaseLine?: string;
       limit?: number;
@@ -100,6 +102,8 @@ export interface ObservabilityApi {
     options?: {
       /** Scopes the query to this Resource instead of a component. */
       resource?: string;
+      /** Scopes the query to this agent instead of a component. */
+      agent?: string;
       /** Restricts the result to this release line of the component. */
       releaseLine?: string;
       limit?: number;
@@ -351,16 +355,18 @@ function releaseLineScope(
 }
 
 /**
- * The component or Resource part of a runtime search scope. A Resource scope
- * names the Resource and has no release lines.
+ * The component, Resource or agent part of a runtime search scope. A Resource
+ * or agent scope names its target and has no release lines.
  */
 function targetScope(
   component: string | undefined,
-  options?: { resource?: string; releaseLine?: string },
+  options?: { resource?: string; agent?: string; releaseLine?: string },
 ):
   | { resource: string }
+  | { agent: string }
   | { component?: string; releaseLine?: string; allReleaseLines?: boolean } {
   if (options?.resource) return { resource: options.resource };
+  if (options?.agent) return { agent: options.agent };
   return {
     ...(component ? { component } : {}),
     ...releaseLineScope(component, options?.releaseLine),
@@ -368,18 +374,23 @@ function targetScope(
 }
 
 /**
- * The error for a failed runtime query. A `501` to a Resource scope means the
- * installed observability module cannot query Resources.
+ * The error for a failed runtime query. A `501` to a Resource or agent scope
+ * means the installed observability module cannot query that kind.
  */
 function runtimeQueryError(
   status: number,
   message: string,
   signal: string,
-  resource: string | undefined,
+  target?: { resource?: string; agent?: string },
 ): Error {
-  if (resource && status === 501) {
+  if (status === 501 && target?.resource) {
     return new Error(
       `The installed observability module does not support ${signal} for Resources`,
+    );
+  }
+  if (status === 501 && target?.agent) {
+    return new Error(
+      `The installed observability module does not support ${signal} for agents`,
     );
   }
   if (message.includes('Observability is not configured for component')) {
@@ -499,7 +510,7 @@ export class ObservabilityClient implements ObservabilityApi {
         response.status,
         error || `Failed to fetch metrics: ${response.statusText}`,
         'metrics',
-        options?.resource,
+        options,
       );
     }
 
@@ -1014,6 +1025,8 @@ export class ObservabilityClient implements ObservabilityApi {
     options?: {
       /** Scopes the query to this Resource instead of a component. */
       resource?: string;
+      /** Scopes the query to this agent instead of a component. */
+      agent?: string;
       /** Restricts the result to this release line of the component. */
       releaseLine?: string;
       limit?: number;
@@ -1063,7 +1076,7 @@ export class ObservabilityClient implements ObservabilityApi {
         error ||
           `Failed to fetch runtime logs: ${response.status} ${response.statusText}`,
         'logs',
-        options?.resource,
+        options,
       );
     }
 
@@ -1183,6 +1196,8 @@ export class ObservabilityClient implements ObservabilityApi {
     options?: {
       /** Scopes the query to this Resource instead of a component. */
       resource?: string;
+      /** Scopes the query to this agent instead of a component. */
+      agent?: string;
       /** Restricts the result to this release line of the component. */
       releaseLine?: string;
       limit?: number;
@@ -1225,7 +1240,7 @@ export class ObservabilityClient implements ObservabilityApi {
         error ||
           `Failed to fetch events: ${response.status} ${response.statusText}`,
         'events',
-        options?.resource,
+        options,
       );
     }
 

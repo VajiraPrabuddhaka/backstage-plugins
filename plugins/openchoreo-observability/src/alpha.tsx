@@ -131,7 +131,9 @@ const logRowActionRendererApi = ApiBlueprint.makeWithOverrides({
  * empty-state when the host has observability disabled.
  *
  * Logs, Events and Metrics also show on Resource pages (kind:resource), scoped
- * to the Resource.
+ * to the Resource. Logs and Events also show on Agent pages (kind:agent),
+ * scoped to the agent. Metrics does not, as the observer has no agent scope
+ * for metrics.
  *
  * The runtime-logs tab does NOT pass a `renderRowAction` prop — the page
  * component reads the host-registered renderer through
@@ -143,7 +145,7 @@ const runtimeLogsEntityContent = EntityContentBlueprint.make({
     path: '/runtime-logs',
     title: 'Logs',
     group: 'logs',
-    filter: isOpenChoreoManagedOfKind('component', 'resource'),
+    filter: isOpenChoreoManagedOfKind('component', 'resource', 'agent'),
     loader: () =>
       import('./components/RuntimeLogs/ObservabilityRuntimeLogsPage').then(
         m => (
@@ -161,7 +163,7 @@ const runtimeEventsEntityContent = EntityContentBlueprint.make({
     path: '/runtime-events',
     title: 'Events',
     group: 'events',
-    filter: isOpenChoreoManagedOfKind('component', 'resource'),
+    filter: isOpenChoreoManagedOfKind('component', 'resource', 'agent'),
     loader: () =>
       import('./components/RuntimeEvents/ObservabilityRuntimeEventsPage').then(
         m => (

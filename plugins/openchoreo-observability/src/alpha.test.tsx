@@ -1,7 +1,31 @@
+import type { Entity } from '@backstage/catalog-model';
+import { createExtensionTester } from '@backstage/frontend-test-utils';
+import { EntityContentBlueprint } from '@backstage/plugin-catalog-react/alpha';
 import observabilityPlugin, {
   LogRowActionBlueprint,
   logRowActionRendererApiRef,
 } from './alpha';
+
+function managedEntityOfKind(kind: string): Entity {
+  return {
+    apiVersion: 'backstage.io/v1alpha1',
+    kind,
+    metadata: { name: 'x', labels: { 'openchoreo.io/managed': 'true' } },
+  };
+}
+
+/** The filter of one of the plugin's entity tabs. */
+function entityTabFilter(
+  name: 'runtime-logs' | 'runtime-events' | 'metrics',
+): (entity: Entity) => boolean {
+  const filter = createExtensionTester(
+    observabilityPlugin.getExtension(
+      `entity-content:openchoreo-observability/${name}`,
+    ),
+  ).get(EntityContentBlueprint.dataRefs.filterFunction);
+  if (!filter) throw new Error(`The ${name} tab has no filter`);
+  return filter;
+}
 
 describe('openchoreo-observability alpha plugin', () => {
   it('registers under the openchoreo-observability plugin id', () => {
@@ -74,5 +98,27 @@ describe('openchoreo-observability alpha plugin', () => {
       id: 'page:platform-engineer-core/platform-overview',
       input: 'pages',
     });
+  });
+
+  it.each(['runtime-logs', 'runtime-events'] as const)(
+    'shows the %s tab on Component, Resource and Agent pages',
+    name => {
+      const matches = entityTabFilter(name);
+
+      for (const kind of ['Component', 'Resource', 'Agent']) {
+        expect(matches(managedEntityOfKind(kind))).toBe(true);
+      }
+      expect(matches(managedEntityOfKind('System'))).toBe(false);
+    },
+  );
+
+  // The observer has no agent scope for metrics, and the Metrics page would
+  // query the whole project for an agent.
+  it('keeps the Metrics tab off Agent pages', () => {
+    const matches = entityTabFilter('metrics');
+
+    expect(matches(managedEntityOfKind('Component'))).toBe(true);
+    expect(matches(managedEntityOfKind('Resource'))).toBe(true);
+    expect(matches(managedEntityOfKind('Agent'))).toBe(false);
   });
 });

@@ -931,7 +931,7 @@ describe('CellDiagram', () => {
     it("offers an agent's tabs on an agent node and a component's on a component node", async () => {
       const { agent, component } = await renderWithAgent();
 
-      expect(labels(agent)).toEqual(['Overview', 'Deploy', 'Connect']);
+      expect(labels(agent)).toEqual(['Overview', 'Deploy', 'Logs', 'Connect']);
       expect(labels(component)).toEqual(
         expect.arrayContaining(['Overview', 'Deploy', 'Logs', 'Metrics']),
       );
@@ -941,6 +941,7 @@ describe('CellDiagram', () => {
     it.each([
       ['Overview', '/catalog/test-ns/agent/support-triage'],
       ['Deploy', '/catalog/test-ns/agent/support-triage/environments'],
+      ['Logs', '/catalog/test-ns/agent/support-triage/runtime-logs'],
       ['Connect', '/catalog/test-ns/agent/support-triage/connect'],
     ])('opens the Agent page from %s on an agent node', async (tab, path) => {
       const { agent } = await renderWithAgent();

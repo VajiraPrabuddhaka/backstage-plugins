@@ -11,7 +11,7 @@ import {
   componentDefaultReleaseLine,
   useSelectedReleaseLine,
 } from './useSelectedReleaseLine';
-import { entityResourceName } from '../utils/entityResource';
+import { entityAgentName, entityResourceName } from '../utils/entityResource';
 
 export interface UseRuntimeEventsOptions {
   environment: string;
@@ -40,7 +40,8 @@ export interface UseRuntimeEventsResult {
 }
 
 /**
- * Hook for fetching runtime Kubernetes events for a component or Resource.
+ * Hook for fetching runtime Kubernetes events for a component, Resource or
+ * agent.
  *
  * Cursor-paginated over timestamps (see {@link useRuntimeLogs}); live mode
  * re-fetches from the first page every 5s.
@@ -67,6 +68,7 @@ export function useRuntimeEvents(
   const componentName =
     entity.metadata.annotations?.[CHOREO_ANNOTATIONS.COMPONENT];
   const resourceName = entityResourceName(entity);
+  const agentName = entityAgentName(entity);
   const pageSize = options.limit || 50;
   const sortOrder = options.sortOrder || 'asc';
 
@@ -88,6 +90,7 @@ export function useRuntimeEvents(
       options.environment,
       componentName ?? null,
       resourceName ?? null,
+      agentName ?? null,
       releaseLine ?? null,
       options.timeRange,
       options.customStartTime,
@@ -116,6 +119,7 @@ export function useRuntimeEvents(
         componentName,
         {
           resource: resourceName,
+          agent: agentName,
           limit: pageSize,
           startTime,
           endTime,
@@ -129,7 +133,9 @@ export function useRuntimeEvents(
       pageSize,
       getCursor: last => last.timestamp,
       enabled:
-        enabled && !!options.environment && !!(componentName || resourceName),
+        enabled &&
+        !!options.environment &&
+        !!(componentName || resourceName || agentName),
       refetchInterval: options.isLive ? 5000 : false,
     },
   );

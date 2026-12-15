@@ -16,6 +16,7 @@ import {
 import { LogEntry as LogEntryType, LogEntryField } from './types';
 import { useLogEntryStyles } from './styles';
 import { getColumnStyle } from './columns';
+import { entryOwner } from '../../utils/entityResource';
 
 /**
  * Render-prop slot for a per-row action button (assistant integration,
@@ -117,6 +118,9 @@ export const LogEntry: FC<LogEntryProps> = ({
   const formatTimestamp = (timestamp: string): string => {
     return new Date(timestamp).toLocaleString();
   };
+
+  // The Resource, agent or component that wrote the entry.
+  const owner = entryOwner(log.metadata, componentName);
 
   return (
     <Box
@@ -288,47 +292,19 @@ export const LogEntry: FC<LogEntryProps> = ({
                     </span>
                   </Box>
 
-                  {log.metadata?.resourceName ? (
-                    <>
-                      <Box className={classes.metadataItem}>
-                        <span className={classes.metadataKey}>
-                          Resource Name:
-                        </span>
-                        <span className={classes.metadataValue}>
-                          {log.metadata.resourceName}
-                        </span>
-                      </Box>
+                  <Box className={classes.metadataItem}>
+                    <span className={classes.metadataKey}>
+                      {`${owner.kind} Name:`}
+                    </span>
+                    <span className={classes.metadataValue}>{owner.name}</span>
+                  </Box>
 
-                      <Box className={classes.metadataItem}>
-                        <span className={classes.metadataKey}>
-                          Resource UID:
-                        </span>
-                        <span className={classes.metadataValue}>
-                          {log.metadata.resourceUid}
-                        </span>
-                      </Box>
-                    </>
-                  ) : (
-                    <>
-                      <Box className={classes.metadataItem}>
-                        <span className={classes.metadataKey}>
-                          Component Name:
-                        </span>
-                        <span className={classes.metadataValue}>
-                          {log.metadata?.componentName ?? componentName}
-                        </span>
-                      </Box>
-
-                      <Box className={classes.metadataItem}>
-                        <span className={classes.metadataKey}>
-                          Component UID:
-                        </span>
-                        <span className={classes.metadataValue}>
-                          {log.metadata?.componentUid}
-                        </span>
-                      </Box>
-                    </>
-                  )}
+                  <Box className={classes.metadataItem}>
+                    <span className={classes.metadataKey}>
+                      {`${owner.kind} UID:`}
+                    </span>
+                    <span className={classes.metadataValue}>{owner.uid}</span>
+                  </Box>
 
                   <Box className={classes.metadataItem}>
                     <span className={classes.metadataKey}>Pod Name:</span>

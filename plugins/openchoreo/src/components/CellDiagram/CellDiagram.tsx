@@ -217,10 +217,11 @@ export const CellDiagram = () => {
         ? [{ label: 'Wirelogs', path: '/wirelogs' }]
         : []),
     ];
-    // An agent has no Logs, Metrics or Wirelogs tab, and has a Connect tab.
+    // An agent has no Metrics or Wirelogs tab, and has a Connect tab.
     const agentTabs = [
       { label: 'Overview', path: '' },
       { label: 'Deploy', path: '/environments' },
+      { label: 'Logs', path: '/runtime-logs' },
       { label: 'Connect', path: '/connect' },
     ];
     return [

@@ -44,10 +44,11 @@ jest.mock('./LogsFilter', () => ({
 }));
 
 jest.mock('./LogsTable', () => ({
-  LogsTable: ({ logs, loading }: any) => (
+  LogsTable: ({ logs, loading, renderRowAction }: any) => (
     <div data-testid="logs-table">
       <span data-testid="log-count">{logs.length}</span>
       <span data-testid="table-loading">{String(loading)}</span>
+      <span data-testid="row-action">{String(Boolean(renderRowAction))}</span>
       {logs.map((log: any, i: number) => (
         <div key={i} data-testid={`log-${i}`}>
           {log.log}
@@ -96,6 +97,34 @@ const defaultFilters = {
 const entityWithReleaseLine = {
   ...defaultEntity,
   relations: [{ type: 'hasPart', targetRef: 'releaseline:default/canary' }],
+};
+
+const resourceEntity = {
+  apiVersion: 'backstage.io/v1alpha1',
+  kind: 'Resource',
+  metadata: {
+    name: 'cache',
+    annotations: {
+      'openchoreo.io/namespace': 'dev-ns',
+      'openchoreo.io/project': 'my-project',
+      'openchoreo.io/resource': 'cache',
+    },
+  },
+  spec: { owner: 'team-a' },
+};
+
+const agentEntity = {
+  apiVersion: 'backstage.io/v1alpha1',
+  kind: 'Agent',
+  metadata: {
+    name: 'support-triage',
+    annotations: {
+      'openchoreo.io/namespace': 'dev-ns',
+      'openchoreo.io/project': 'my-project',
+      'openchoreo.io/agent': 'support-triage',
+    },
+  },
+  spec: { owner: 'team-a' },
 };
 
 function renderPage(entity: any = defaultEntity, route = '/') {
@@ -226,6 +255,24 @@ describe('ObservabilityRuntimeLogsPage', () => {
       expect(mockUseUrlFiltersForRuntimeLogs).toHaveBeenLastCalledWith(
         expect.objectContaining({ releaseLineColumn }),
       );
+    },
+  );
+
+  // Row actions, such as the assistant's, investigate component logs.
+  it.each([
+    ['a component', defaultEntity, 'true'],
+    ['a Resource', resourceEntity, 'false'],
+    ['an agent', agentEntity, 'false'],
+  ])(
+    'offers the row action on the logs of %s',
+    async (_kind, entity, shown) => {
+      await renderInTestApp(
+        <EntityProvider entity={entity}>
+          <ObservabilityRuntimeLogsPage renderRowAction={() => 'Investigate'} />
+        </EntityProvider>,
+      );
+
+      expect(screen.getByTestId('row-action')).toHaveTextContent(shown);
     },
   );
 

@@ -134,4 +134,50 @@ describe('useRuntimeLogs', () => {
       expect.objectContaining({ resource: 'cache' }),
     );
   });
+
+  const agentAnnotations = {
+    'openchoreo.io/namespace': 'dev',
+    'openchoreo.io/project': 'project-a',
+  };
+  const agentEntity = (annotations: Record<string, string>) => ({
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'Agent',
+    metadata: { name: 'support-triage', annotations },
+    spec: { owner: 'group:default/team' },
+  });
+
+  it('scopes the query to an Agent entity', async () => {
+    getRuntimeLogs.mockResolvedValueOnce({ logs: [], total: 0 });
+    const agent = agentEntity({
+      ...agentAnnotations,
+      'openchoreo.io/agent': 'support-triage',
+    });
+
+    const { result } = renderHook(
+      () => useRuntimeLogs(agent as any, 'dev', 'project-a', options),
+      { wrapper: createQueryWrapper() },
+    );
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(getRuntimeLogs).toHaveBeenCalledWith(
+      'dev',
+      'project-a',
+      'development',
+      undefined,
+      expect.objectContaining({ agent: 'support-triage' }),
+    );
+  });
+
+  it('sends no query for an Agent entity that names no agent', () => {
+    const agent = agentEntity(agentAnnotations);
+
+    const { result } = renderHook(
+      () => useRuntimeLogs(agent as any, 'dev', 'project-a', options),
+      { wrapper: createQueryWrapper() },
+    );
+
+    expect(getRuntimeLogs).not.toHaveBeenCalled();
+    expect(result.current.logs).toEqual([]);
+  });
 });

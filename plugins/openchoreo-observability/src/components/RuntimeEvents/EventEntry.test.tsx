@@ -179,4 +179,28 @@ describe('EventEntry', () => {
     expect(screen.getByText('res-uid-1')).toBeInTheDocument();
     expect(screen.queryByText('Component Name:')).not.toBeInTheDocument();
   });
+
+  it('shows the agent of an agent-scoped event', () => {
+    renderEventEntry({
+      expanded: true,
+      componentName: undefined,
+      event: {
+        ...sampleEvent,
+        metadata: {
+          objectKind: 'Pod',
+          objectName: 'support-triage-abc123',
+          projectName: 'my-project',
+          environmentName: 'development',
+          agentName: 'support-triage',
+          agentUid: 'agent-uid-1',
+        },
+      },
+    });
+
+    expect(screen.getByText('Agent Name:')).toBeInTheDocument();
+    expect(screen.getByText('support-triage')).toBeInTheDocument();
+    expect(screen.getByText('agent-uid-1')).toBeInTheDocument();
+    expect(screen.queryByText('Component Name:')).not.toBeInTheDocument();
+    expect(screen.queryByText('Resource Name:')).not.toBeInTheDocument();
+  });
 });

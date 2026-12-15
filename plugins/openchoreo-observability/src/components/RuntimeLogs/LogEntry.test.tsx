@@ -326,4 +326,27 @@ describe('LogEntry', () => {
     expect(screen.getByText('res-uid-1')).toBeInTheDocument();
     expect(screen.queryByText('Component Name:')).not.toBeInTheDocument();
   });
+
+  it('shows the agent of an agent-scoped entry', () => {
+    renderLogEntry({
+      expanded: true,
+      componentName: undefined,
+      log: {
+        ...sampleLog,
+        metadata: {
+          projectName: 'my-project',
+          environmentName: 'development',
+          agentName: 'support-triage',
+          agentUid: 'agent-uid-1',
+          podName: 'support-triage-abc123',
+        },
+      },
+    });
+
+    expect(screen.getByText('Agent Name:')).toBeInTheDocument();
+    expect(screen.getByText('support-triage')).toBeInTheDocument();
+    expect(screen.getByText('agent-uid-1')).toBeInTheDocument();
+    expect(screen.queryByText('Component Name:')).not.toBeInTheDocument();
+    expect(screen.queryByText('Resource Name:')).not.toBeInTheDocument();
+  });
 });

@@ -29,7 +29,7 @@ import { useRuntimeLogsStyles } from './styles';
 import { LOG_LEVELS } from './types';
 import type { RenderLogRowAction } from './LogEntry';
 import { logRowActionRendererApiRef } from '../../api/LogRowActionRendererApi';
-import { entityKindNoun, entityResourceName } from '../../utils/entityResource';
+import { entityKindNoun } from '../../utils/entityResource';
 
 export interface ObservabilityRuntimeLogsPageProps {
   renderRowAction?: RenderLogRowAction;
@@ -79,8 +79,10 @@ const ObservabilityRuntimeLogsContent = ({
   // Get component name from entity annotations
   const componentName =
     entity.metadata.annotations?.[CHOREO_ANNOTATIONS.COMPONENT];
-  // Row actions, such as the assistant's, investigate component logs.
-  const rowAction = entityResourceName(entity) ? undefined : renderRowAction;
+  // Row actions, such as the assistant's, investigate component logs, so a
+  // Resource or agent page offers none.
+  const rowAction =
+    entityKindNoun(entity) === 'component' ? renderRowAction : undefined;
 
   // Track last updated time
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());

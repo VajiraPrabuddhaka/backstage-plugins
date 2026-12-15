@@ -734,3 +734,79 @@ describe('ObservabilityClient Resource scoping', () => {
     ).rejects.toThrow('the adapter does not support filtering by release line');
   });
 });
+
+describe('ObservabilityClient agent scoping', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resolveUrls.mockResolvedValue({ observerUrl: 'http://observer' });
+  });
+
+  const lastBody = () =>
+    JSON.parse(mockFetchApi.fetch.mock.calls[0][1].body as string);
+
+  const agentScope = {
+    namespace: 'ns',
+    project: 'proj',
+    agent: 'support-triage',
+    environment: 'dev',
+  };
+
+  it('scopes a logs query to the agent, with no release line', async () => {
+    mockFetchApi.fetch.mockResolvedValueOnce(
+      mockOkResponse({ logs: [], total: 0 }),
+    );
+
+    await createClient().getRuntimeLogs('ns', 'proj', 'dev', undefined, {
+      agent: 'support-triage',
+      releaseLine: 'next',
+    });
+
+    expect(mockFetchApi.fetch.mock.calls[0][0]).toBe(
+      'http://observer/api/v1/logs/query',
+    );
+    expect(lastBody().searchScope).toEqual(agentScope);
+  });
+
+  it('scopes an events query to the agent', async () => {
+    mockFetchApi.fetch.mockResolvedValueOnce(
+      mockOkResponse({ events: [], total: 0 }),
+    );
+
+    await createClient().getRuntimeEvents('ns', 'proj', 'dev', undefined, {
+      agent: 'support-triage',
+    });
+
+    expect(mockFetchApi.fetch.mock.calls[0][0]).toBe(
+      'http://observer/api/v1/events/query',
+    );
+    expect(lastBody().searchScope).toEqual(agentScope);
+  });
+
+  it.each([
+    ['getRuntimeLogs', 'logs', 'OBS-V1-L-08'],
+    ['getRuntimeEvents', 'events', 'OBS-V1-E-09'],
+  ] as const)(
+    '%s explains a 501 to an agent scope',
+    async (method, signal, errorCode) => {
+      mockFetchApi.fetch.mockResolvedValueOnce({
+        ok: false,
+        status: 501,
+        statusText: 'Not Implemented',
+        json: () =>
+          Promise.resolve({
+            title: 'notImplemented',
+            errorCode,
+            message: 'the adapter does not support agent scopes',
+          }),
+      });
+
+      await expect(
+        createClient()[method]('ns', 'proj', 'dev', undefined, {
+          agent: 'support-triage',
+        }),
+      ).rejects.toThrow(
+        `The installed observability module does not support ${signal} for agents`,
+      );
+    },
+  );
+});
