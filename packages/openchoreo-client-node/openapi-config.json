@@ -19,7 +19,7 @@
   ],
   "versionField": "openChoreoVersion",
   "versionFile": "src/version.ts",
-  "lastSyncCommit": "b356c4a50",
-  "lastSyncDate": "2026-12-06T10:54:43+05:30",
-  "lastSyncDescription": "feat(cli): let a workload descriptor depend on an agent's endpoint"
+  "lastSyncCommit": "c352f4fdf",
+  "lastSyncDate": "2026-12-15T13:03:52+05:30",
+  "lastSyncDescription": "feat: add an agent search scope to observer logs and events"
 }

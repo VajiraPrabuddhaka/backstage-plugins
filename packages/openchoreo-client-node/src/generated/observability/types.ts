@@ -332,6 +332,12 @@ export interface components {
       resource: string;
       environment: string;
     };
+    AgentSearchScope: {
+      namespace: string;
+      project: string;
+      agent: string;
+      environment: string;
+    };
     LogsQueryRequest: {
       /**
        * Format: date-time
@@ -354,11 +360,12 @@ export interface components {
        * @enum {string}
        */
       sortOrder: 'asc' | 'desc';
-      /** @description The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope. */
+      /** @description The fields decide the scope kind. A scope that names a resource is a resource scope, one that names an agent is an agent scope, one that names a workflowRunName is a workflow scope, and any other is a component scope. */
       searchScope:
         | components['schemas']['ComponentSearchScope']
         | components['schemas']['WorkflowSearchScope']
-        | components['schemas']['ResourceSearchScope'];
+        | components['schemas']['ResourceSearchScope']
+        | components['schemas']['AgentSearchScope'];
       logLevels?: ('DEBUG' | 'INFO' | 'WARN' | 'ERROR')[];
       searchPhrase?: string;
     };
@@ -408,6 +415,10 @@ export interface components {
         resourceName?: string;
         /** @description The OpenChoreo Resource UID that generated the log. Present for resource-scoped queries. */
         resourceUid?: string;
+        /** @description The OpenChoreo Agent name that generated the log. Present for agent-scoped queries. */
+        agentName?: string;
+        /** @description The OpenChoreo Agent UID that generated the log. Present for agent-scoped queries. */
+        agentUid?: string;
         /** @description The container name that generated the log */
         containerName?: string;
         /** @description The Kubernetes pod name that generated the log */
@@ -457,11 +468,12 @@ export interface components {
        * @enum {string}
        */
       sortOrder: 'asc' | 'desc';
-      /** @description The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope. */
+      /** @description The fields decide the scope kind. A scope that names a resource is a resource scope, one that names an agent is an agent scope, one that names a workflowRunName is a workflow scope, and any other is a component scope. */
       searchScope:
         | components['schemas']['ComponentSearchScope']
         | components['schemas']['WorkflowSearchScope']
-        | components['schemas']['ResourceSearchScope'];
+        | components['schemas']['ResourceSearchScope']
+        | components['schemas']['AgentSearchScope'];
     };
     EventEntry: {
       /**
@@ -504,6 +516,10 @@ export interface components {
         resourceName?: string;
         /** @description The OpenChoreo Resource UID the event is associated with. Present for resource-scoped queries. */
         resourceUid?: string;
+        /** @description The OpenChoreo Agent name the event is associated with. Present for agent-scoped queries. */
+        agentName?: string;
+        /** @description The OpenChoreo Agent UID the event is associated with. Present for agent-scoped queries. */
+        agentUid?: string;
         /** @description The kind of the Kubernetes object the event involves (e.g. CronJob) */
         objectKind?: string;
         /** @description The name of the Kubernetes object the event involves */

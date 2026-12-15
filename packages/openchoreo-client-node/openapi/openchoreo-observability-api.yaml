@@ -855,6 +855,19 @@ components:
           type: string
       required: [namespace, project, resource, environment]
 
+    AgentSearchScope:
+      type: object
+      properties:
+        namespace:
+          type: string
+        project:
+          type: string
+        agent:
+          type: string
+        environment:
+          type: string
+      required: [namespace, project, agent, environment]
+
     LogsQueryRequest:
       type: object
       properties:
@@ -880,11 +893,12 @@ components:
             - desc
           default: desc
         searchScope:
-          description: The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
+          description: The fields decide the scope kind. A scope that names a resource is a resource scope, one that names an agent is an agent scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
           anyOf:
             - $ref: '#/components/schemas/ComponentSearchScope'
             - $ref: '#/components/schemas/WorkflowSearchScope'
             - $ref: '#/components/schemas/ResourceSearchScope'
+            - $ref: '#/components/schemas/AgentSearchScope'
         logLevels:
           type: array
           uniqueItems: true
@@ -950,6 +964,12 @@ components:
             resourceUid:
               type: string
               description: The OpenChoreo Resource UID that generated the log. Present for resource-scoped queries.
+            agentName:
+              type: string
+              description: The OpenChoreo Agent name that generated the log. Present for agent-scoped queries.
+            agentUid:
+              type: string
+              description: The OpenChoreo Agent UID that generated the log. Present for agent-scoped queries.
             containerName:
               type: string
               description: The container name that generated the log
@@ -1016,11 +1036,12 @@ components:
             - desc
           default: desc
         searchScope:
-          description: The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
+          description: The fields decide the scope kind. A scope that names a resource is a resource scope, one that names an agent is an agent scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
           anyOf:
             - $ref: '#/components/schemas/ComponentSearchScope'
             - $ref: '#/components/schemas/WorkflowSearchScope'
             - $ref: '#/components/schemas/ResourceSearchScope'
+            - $ref: '#/components/schemas/AgentSearchScope'
       required: [startTime, endTime, searchScope]
 
     # Response schemas for events
@@ -1074,6 +1095,12 @@ components:
             resourceUid:
               type: string
               description: The OpenChoreo Resource UID the event is associated with. Present for resource-scoped queries.
+            agentName:
+              type: string
+              description: The OpenChoreo Agent name the event is associated with. Present for agent-scoped queries.
+            agentUid:
+              type: string
+              description: The OpenChoreo Agent UID the event is associated with. Present for agent-scoped queries.
             objectKind:
               type: string
               description: The kind of the Kubernetes object the event involves (e.g. CronJob)
